@@ -11,6 +11,8 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
   - lignes **16 et 17** : titres des colonnes (N°, nom complet, date de naissance, contrôle 1, contrôle 2…), en arabe, en français ou les deux ;
   - à partir de la ligne **18** : la liste des élèves.
 - Une liste peut contenir **un seul devoir** ou **plusieurs** (2, 3…). Les colonnes sont détectées automatiquement et se corrigent dans « Colonnes détectées ».
+- **Compatible avec les exports Massar** (`export_notesCC_*.xlsx`) : la feuille `NotesCC` est ouverte d'office, chaque contrôle (الفرض الأول، الثاني، الثالث، الأنشطة المندمجة) n'apparaît qu'une fois, les colonnes d'absence cachées (التغيب) sont ignorées, et l'en-tête (القسم، المادة، الدورة…) s'affiche dans le sens de lecture arabe.
+- À l'enregistrement, seules les cellules de notes modifiées changent : le reste du fichier (protection, validations, format interne de Massar) reste identique octet par octet, pour que le fichier puisse être réimporté dans Massar.
 - **Saisir** : un seul élève à l'écran ; **Précédent / Suivant**, ou recherche par nom en arabe ou en français (sans tenir compte des accents ni des harakat).
 - Raccourcis : `Entrée` passe à la case suivante puis à l'élève suivant, `Page↑ / Page↓` change d'élève, `Ctrl+F` lance la recherche.
 - Notes acceptées : de 0 à 20, avec virgule ou point.

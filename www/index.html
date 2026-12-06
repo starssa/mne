@@ -49,7 +49,8 @@ button,select,input{font:inherit;color:inherit}
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
 .infos{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 24px}
-.infos div{padding:3px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.infos div{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 14px}
+.infos .lbl{color:var(--mute)}.infos .lbl::after{content:" :"}
 .stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin:18px 0 6px;font-size:15px}
 .stats b{font-size:22px;display:block;line-height:1.1}
 .bar{height:8px;border-radius:9px;background:var(--rule);overflow:hidden;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--ok);width:0}
@@ -135,7 +136,8 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;fo
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const INFO_ROWS=14,H1=15,H2=16,FIRST=17; // index 0 = ligne 1 d'Excel
+// Index 0 = ligne 1 d'Excel. Par défaut : infos lignes 1-14, titres 16-17, élèves dès 18 ; la ligne de titres réelle est détectée.
+let H1=15,H2=16,FIRST=17;
 const NATIVE=window.MNE_NATIVE||null; // pont natif (bureau Tauri / mobile Capacitor), absent dans un navigateur
 const ROLES={'':'Ignorer',num:'N°',name:'Nom',date:'Date de naissance',info:'Autre info',grade:'Note'};
 
@@ -148,41 +150,88 @@ const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ًͯ-ٟ�
   .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
 /* ---------- lecture ---------- */
+// SheetJS 0.18 abîme le texte arabe des cellules t="str" écrit en entités (&#1575;…), format des exports Massar bruts :
+// on relit ces cellules directement dans le XML de chaque feuille.
+const unxml=t=>t.replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(+d))
+  .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+async function sheetPaths(zip){
+  const dec=new TextDecoder('utf-8',{ignoreBOM:true});
+  const wbx=dec.decode(await zip.file('xl/workbook.xml').async('uint8array'));
+  const rels=[...dec.decode(await zip.file('xl/_rels/workbook.xml.rels').async('uint8array')).matchAll(/<(?:\w+:)?Relationship\b[^>]*>/g)].map(x=>x[0]);
+  return [...wbx.matchAll(/<(?:\w+:)?sheet\b[^>]*>/g)].map(([sh])=>{
+    const rid=(/\br:id="([^"]+)"/.exec(sh)||/\bid="([^"]+)"/.exec(sh))[1];
+    const tgt=/\bTarget="([^"]+)"/.exec(rels.find(x=>x.includes(`Id="${rid}"`)))[1];
+    return tgt.startsWith('/')?tgt.slice(1):'xl/'+tgt.replace(/^\.\//,'');});
+}
+async function strFixes(buf){
+  try{const zip=await JSZip.loadAsync(buf),dec=new TextDecoder();
+    return await Promise.all((await sheetPaths(zip)).map(async p=>{const xml=dec.decode(await zip.file(p).async('uint8array')),m=new Map();
+      for(const [,attrs,body] of xml.matchAll(/<(?:\w+:)?c\b([^>]*?)>([\s\S]*?)<\/(?:\w+:)?c>/g)){
+        if(!/\bt="str"/.test(attrs))continue;const ref=(/\br="([A-Z]+\d+)"/.exec(attrs)||[])[1],v=/<(?:\w+:)?v>([\s\S]*?)<\/(?:\w+:)?v>/.exec(body);
+        if(ref&&v)m.set(ref,unxml(v[1]));}
+      return m;}));
+  }catch{return [];}
+}
 async function openBuffer(buf,name,path=''){
   $('loadmsg').textContent='Lecture…';
   try{
     if(!window.XLSX) throw new Error('bibliothèque Excel non chargée (connexion ?)');
-    const wb=XLSX.read(buf,{type:'array',cellDates:false});
+    const wb=XLSX.read(buf,{type:'array',cellDates:false,cellStyles:true});
     const isXlsx=new Uint8Array(buf.slice(0,2))[0]===0x50; // zip = PK
-    S={name,path,buf,isXlsx,wb,edits:new Map()};
+    S={name,path,buf,isXlsx,wb,edits:new Map(),fix:isXlsx?await strFixes(buf):[]};
     const sel=$('sheet');sel.innerHTML=wb.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
     sel.classList.toggle('hide',wb.SheetNames.length<2);
-    loadSheet(0);
+    const nc=wb.SheetNames.findIndex(n=>/notescc/i.test(n));sel.value=Math.max(0,nc);loadSheet(Math.max(0,nc));
     $('open').classList.add('hide');$('list').classList.remove('hide');$('loadmsg').textContent='';
     checkDraft();
   }catch(e){$('loadmsg').textContent='Impossible de lire ce fichier : '+e.message;}
 }
+const isAr=t=>/[؀-ۿ]/.test(t);
+const NAME_RE=/(^| )(nom|prenom|eleve|اسم|الاسم)( |$)|nom et prenom|nom complet|اسم التلميذ|الاسم الكامل/;
+const isNameHdr=t=>NAME_RE.test(t)&&!/code|massar|مسار|رمز|رقم/.test(t); // « Code élève » n'est pas le nom
+function findHeader(rows){ // ligne qui contient le titre de la colonne des noms
+  for(let r=0;r<Math.min(rows.length,40);r++)if((rows[r]||[]).some(x=>isNameHdr(norm(x))))return r;
+  return 15;
+}
 function loadSheet(i){
   const ws=S.wb.Sheets[S.wb.SheetNames[i]];S.sheet=i;S.ws=ws;
-  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:true});
-  for(const m of ws['!merges']||[]) // recopie le texte des cellules fusionnées des en-têtes
-    if(m.s.r<FIRST) for(let r=m.s.r;r<=m.e.r;r++)for(let c=m.s.c;c<=m.e.c;c++){(rows[r]??=[]);if(!rows[r][c])rows[r][c]=rows[m.s.r]?.[m.s.c]||'';}
-  S.rows=rows;
-  const width=Math.max(0,...rows.slice(H1).map(r=>r.length));
-  S.cols=[];for(let c=0;c<width;c++){const a=String(rows[H1]?.[c]||'').trim(),b=String(rows[H2]?.[c]||'').trim();
-    const h=a===b?a:[a,b].filter(Boolean).join(' / ');if(h)S.cols.push({c,h});}
+  const raw=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:'',blankrows:true});
+  for(const [ref,t] of S.fix[i]||[]){const {r,c}=XLSX.utils.decode_cell(ref);(raw[r]??=[])[c]=t;}
+  S.raw=raw;
+  H1=findHeader(raw);
+  // 2e ligne de titres si la case « nom » y est vide ou porte encore un titre (ex. « الاسم والنسب »)
+  const nameCol=(raw[H1]||[]).findIndex(x=>isNameHdr(norm(x)));
+  const next=raw[H1+1]||[];
+  const nm=String(next[nameCol]||'').trim();
+  H2=next.some(x=>String(x).trim())&&(!nm||NAME_RE.test(norm(nm)))?H1+1:H1;FIRST=H2+1;
+  // titres : on recopie le texte des cellules fusionnées, uniquement dans les lignes de titres
+  const head=[H1,H2].map(r=>[...(raw[r]||[])].map(x=>String(x).trim()));
+  const merges=(ws['!merges']||[]).filter(m=>m.s.r<=H2&&m.e.r>=H1);
+  for(const m of merges)for(let r=Math.max(m.s.r,H1);r<=Math.min(m.e.r,H2);r++)for(let c=m.s.c;c<=m.e.c;c++){
+    const v=String(raw[m.s.r]?.[m.s.c]||'').trim(),row=head[r-H1];if(!row[c])row[c]=v;}
+  // colonne « suite de fusion » (ex. nom fusionné sur D:E) : on ne la compte qu'une fois
+  const cont=c=>(H2===H1||!String(raw[H2]?.[c]||'').trim())&&merges.some(m=>m.s.c<c&&c<=m.e.c);
+  const width=Math.max(0,...head.map(r=>r.length));
+  S.cols=[];
+  for(let c=0;c<width;c++){
+    if(cont(c))continue;
+    const a=head[0][c]||'',b=H2>H1?head[1][c]||'':'';
+    const generic=/^(النقطه|note|notes)$/.test(norm(b)); // sous-titre « النقطة » : le nom du contrôle suffit
+    const h=!b||a===b||generic?a||b:a?a+' / '+b:b;
+    if(h)S.cols.push({c,h,sub:norm(b),hidden:!!ws['!cols']?.[c]?.hidden});
+  }
   S.roles=guessRoles(S.cols);
   buildStudents();renderList();
 }
 function guessRoles(cols){
   const R={};let afterId=false;
-  for(const {c,h} of cols){const t=norm(h);
-    if(/(^| )(n|no|num|numero|ر ت|رت|ت)( |$)|^n /.test(t)&&!R.num&&!/nom/.test(t))R[c]='num';
+  for(const {c,h,sub,hidden} of cols){const t=norm(h);
+    if(/التغيب|غياب|absence|absent/.test(t+' '+sub))R[c]='';
     else if(/code|massar|مسار|رمز|moyenne|معدل|total|مجموع|observ|ملاحظ/.test(t))R[c]='info';
+    else if(/^(n|no|num|numero|رقم|ر ت|رت|ت)( |$)|^n$|ordre|رقم التلميذ|رقم الترتيب/.test(t)&&!Object.values(R).includes('num'))R[c]='num';
     else if(/date|naiss|تاريخ|ازدياد|الولاده/.test(t)){R[c]='date';afterId=true;}
-    else if(/nom|prenom|eleve|اسم|الاسم|التلميذ|النسب/.test(t)&&!Object.values(R).includes('name')){R[c]='name';afterId=true;}
-    else if(/ordre|رقم/.test(t)&&!R.num)R[c]='num';
-    else R[c]=afterId?'grade':'info';
+    else if(isNameHdr(t)&&!Object.values(R).includes('name')){R[c]='name';afterId=true;}
+    else R[c]=hidden?'':afterId?'grade':'info';
   }
   return R;
 }
@@ -190,7 +239,7 @@ const colsOf=role=>S.cols.filter(x=>S.roles[x.c]===role);
 function buildStudents(){
   const name=colsOf('name')[0];S.students=[];
   if(!name)return;
-  for(let r=FIRST;r<S.rows.length;r++){const row=S.rows[r]||[];if(!String(row[name.c]||'').trim())continue;S.students.push({r,row,key:norm(colsOf('name').map(x=>row[x.c]).join(' '))});}
+  for(let r=FIRST;r<S.raw.length;r++){const row=S.raw[r]||[];if(!String(row[name.c]||'').trim())continue;S.students.push({r,row,key:norm(colsOf('name').map(x=>row[x.c]).join(' '))});}
 }
 const k=(r,c)=>r+','+c;
 const val=(s,c)=>S.edits.has(k(s.r,c))?S.edits.get(k(s.r,c)):String(s.row[c]??'').trim();
@@ -198,8 +247,14 @@ const filled=s=>colsOf('grade').every(g=>val(s,g.c)!=='');
 
 /* ---------- liste ---------- */
 function renderList(){
-  $('fname').textContent=S.name;$('sheetlbl').textContent=S.wb.SheetNames.length>1?'Feuille : '+S.wb.SheetNames[S.sheet]:'';
-  $('infos').innerHTML=S.rows.slice(0,INFO_ROWS).map(r=>[...new Set(r.map(x=>String(x).trim()).filter(Boolean))].join('  ·  ')).filter(Boolean).map(t=>`<div dir="auto">${esc(t)}</div>`).join('')||'<div class="mute">Aucune information dans les lignes 1 à 14.</div>';
+  $('fname').textContent=S.name;
+  const info=S.raw.slice(0,H1).map(r=>r.map(x=>String(x).trim()).filter(Boolean)).filter(r=>r.length);
+  const rtl=isAr(info.flat().join(''));
+  $('infos').dir=rtl?'rtl':'ltr';
+  $('tbl').dir=$('sheetlbl').dir=isAr(S.cols.map(x=>x.h).join(''))?'rtl':'ltr';
+  $('infos').innerHTML=info.map(r=>'<div>'+r.map(t=>/[:：]\s*$/.test(t)?`<span class="lbl">${esc(t.replace(/\s*[:：]\s*$/,''))}</span>`:`<span dir="auto">${esc(t)}</span>`).join('')+'</div>').join('')||'<div class="mute">Aucune information au-dessus des titres.</div>';
+  const pick=re=>{for(const r of info)for(let j=0;j<r.length-1;j++)if(re.test(norm(r[j])))return r[j+1];return '';};
+  $('sheetlbl').textContent=[pick(/^(القسم|classe)/),pick(/^(الماده|matiere)/),pick(/^(الدوره|semestre)/),pick(/^(السنه الدراسيه|annee)/)].filter(Boolean).join('  ·  ')||(S.wb.SheetNames.length>1?'Feuille : '+S.wb.SheetNames[S.sheet]:'');
   $('map').innerHTML=S.cols.map(({c,h})=>`<div class="maprow"><span class="mute">${esc(XLSX.utils.encode_col(c))}</span><span dir="auto">${esc(h)}</span><select data-c="${c}" aria-label="Rôle de la colonne ${esc(h)}">${Object.entries(ROLES).map(([v,l])=>`<option value="${v}"${(S.roles[c]||'')===v?' selected':''}>${l}</option>`).join('')}</select></div>`).join('');
   const G=colsOf('grade'),cols=[...colsOf('num'),...colsOf('name'),...colsOf('date'),...G];
   $('tbl').tHead.innerHTML='<tr>'+cols.map(x=>`<th dir="auto">${esc(x.h)}</th>`).join('')+'</tr>';
@@ -269,34 +324,39 @@ function checkDraft(){let d=null;try{d=JSON.parse(localStorage.getItem(dkey())||
   box.classList.remove('hide');box.onclick=e=>{const a=e.target.dataset.a;if(a===undefined)return;if(a==='1')S.edits=new Map(d);else try{localStorage.removeItem(dkey())}catch{};box.classList.add('hide');renderList();};}
 
 /* ---------- écriture : on ne modifie que les cellules de notes ---------- */
+// Écriture chirurgicale : seules les balises <c> des cellules de notes changent ; tout le reste du fichier
+// (préfixe x:, BOM, protection, validations, autres fichiers du zip) reste identique, pour l'import dans Massar.
+const CELL_RE=/<((?:\w+:)?)c\b([^>]*?)(?:\/>|>[\s\S]*?<\/\1c>)/g;
+const ROW_RE=/<((?:\w+:)?)row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1row>)/g;
+const colNum=ref=>XLSX.utils.decode_col(ref.replace(/\d+$/,''));
+function patchSheet(xml,edits,firstRow){
+  const pre=(/<(\w+:)?worksheet\b/.exec(xml)||[])[1]||'';
+  const cell=(attrs,v)=>{const a=attrs.replace(/\s+t="[^"]*"/,'').replace(/\s*\/?\s*$/,'');
+    return v===''?`<${pre}c${a}/>`:`<${pre}c${a}><${pre}v>${v}</${pre}v></${pre}c>`;};
+  const todo=new Map(edits);
+  xml=xml.replace(CELL_RE,(w,p,attrs)=>{const ref=(/\br="([A-Z]+\d+)"/.exec(attrs)||[])[1];
+    if(!ref||!todo.has(ref))return w;const v=todo.get(ref);todo.delete(ref);return cell(attrs,v);});
+  const add=[...todo].filter(([,v])=>v!=='');if(!add.length)return xml;
+  const styleOf=col=>{const m=new RegExp(`<${pre}c\\b[^>]*\\br="${col}(\\d+)"[^>]*\\bs="(\\d+)"`,'g');let x;
+    while((x=m.exec(xml)))if(+x[1]>firstRow)return ` s="${x[2]}"`;return '';};
+  const byRow=new Map();for(const [ref,v] of add){const r=+ref.match(/\d+$/)[0];(byRow.get(r)||byRow.set(r,[]).get(r)).push([ref,v]);}
+  xml=xml.replace(ROW_RE,(w,p,attrs,body)=>{const r=+((/\br="(\d+)"/.exec(attrs)||[])[1]||0),list=byRow.get(r);if(!list)return w;byRow.delete(r);
+    let b=body||'';
+    for(const [ref,v] of list){const c=colNum(ref),node=cell(` r="${ref}"${styleOf(ref.replace(/\d+$/,''))}`,v);
+      let at=b.length,m;CELL_RE.lastIndex=0;
+      while((m=CELL_RE.exec(b))){const rr=(/\br="([A-Z]+)\d+"/.exec(m[2])||[])[1];if(rr&&colNum(rr)>c){at=m.index;break;}}
+      b=b.slice(0,at)+node+b.slice(at);}
+    return `<${pre}row${attrs.replace(/\s*\/\s*$/,'')}>${b}</${pre}row>`;});
+  if(byRow.size)throw new Error('ligne '+[...byRow.keys()][0]+' introuvable dans la feuille');
+  return xml;
+}
 async function buildXlsx(){
-  const zip=await JSZip.loadAsync(S.buf);
-  const P=new DOMParser(),X=new XMLSerializer();
-  const wbx=P.parseFromString(await zip.file('xl/workbook.xml').async('string'),'application/xml');
-  const rels=P.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'),'application/xml');
-  const sh=[...wbx.getElementsByTagName('sheet')][S.sheet];
-  const rid=sh.getAttribute('r:id')||sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
-  let tgt=[...rels.getElementsByTagName('Relationship')].find(r=>r.getAttribute('Id')===rid).getAttribute('Target');
-  const path=tgt.startsWith('/')?tgt.slice(1):'xl/'+tgt.replace(/^\.\//,'');
-  const doc=P.parseFromString(await zip.file(path).async('string'),'application/xml');
-  const ns=doc.documentElement.namespaceURI,sd=doc.getElementsByTagNameNS(ns,'sheetData')[0];
-  const colN=ref=>XLSX.utils.decode_cell(ref).c;
-  for(const [key,v] of S.edits){
-    const [r,c]=key.split(',').map(Number),ref=XLSX.utils.encode_cell({r,c}),rn=r+1;
-    let row=[...sd.children].find(x=>+x.getAttribute('r')===rn);
-    if(!row){row=doc.createElementNS(ns,'row');row.setAttribute('r',rn);sd.insertBefore(row,[...sd.children].find(x=>+x.getAttribute('r')>rn)||null);}
-    // shortcut: suppose que chaque cellule porte son attribut r (Excel, LibreOffice et Massar le font)
-    let cell=[...row.children].find(x=>x.getAttribute('r')===ref);
-    if(!cell){cell=doc.createElementNS(ns,'c');cell.setAttribute('r',ref);
-      const nb=[...row.children].find(x=>colN(x.getAttribute('r'))>c),pv=[...row.children].reverse().find(x=>colN(x.getAttribute('r'))<c);
-      const st=(nb||pv)?.getAttribute('s');if(st)cell.setAttribute('s',st);row.insertBefore(cell,nb||null);}
-    cell.removeAttribute('t');while(cell.firstChild)cell.removeChild(cell.firstChild);
-    if(v!==''){const ve=doc.createElementNS(ns,'v');ve.textContent=v;cell.appendChild(ve);}
-  }
-  zip.file(path,X.serializeToString(doc));
-  const calc=wbx.getElementsByTagName('calcPr')[0];
-  if(calc){calc.setAttribute('fullCalcOnLoad','1');zip.file('xl/workbook.xml',X.serializeToString(wbx));} // moyennes éventuelles recalculées à l'ouverture
-  return zip.generateAsync({type:'blob',compression:'DEFLATE',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  const zip=await JSZip.loadAsync(S.buf),dec=new TextDecoder('utf-8',{ignoreBOM:true});
+  const path=(await sheetPaths(zip))[S.sheet];
+  const f=zip.file(path),xml=dec.decode(await f.async('uint8array'));
+  const edits=new Map([...S.edits].map(([key,v])=>{const [r,c]=key.split(',').map(Number);return [XLSX.utils.encode_cell({r,c}),v];}));
+  zip.file(path,new TextEncoder().encode(patchSheet(xml,edits,FIRST)),{createFolders:false,date:f.date});
+  return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6},mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function buildFromXls(){ // .xls : réécrit en .xlsx (la mise en forme peut changer)
   const ws=S.ws;for(const [key,v] of S.edits){const [r,c]=key.split(',').map(Number),ref=XLSX.utils.encode_cell({r,c});
