@@ -13,7 +13,13 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
 - Une liste peut contenir **un seul devoir** ou **plusieurs** (2, 3…). Les colonnes sont détectées automatiquement et se corrigent dans « Colonnes détectées ».
 - **Compatible avec les exports Massar** (`export_notesCC_*.xlsx`) : la feuille `NotesCC` est ouverte d'office, chaque contrôle (الفرض الأول، الثاني، الثالث، الأنشطة المندمجة) n'apparaît qu'une fois, les colonnes d'absence cachées (التغيب) sont ignorées, et l'en-tête (القسم، المادة، الدورة…) s'affiche dans le sens de lecture arabe.
 - À l'enregistrement, seules les cellules de notes modifiées changent : le reste du fichier (protection, validations, format interne de Massar) reste identique octet par octet, pour que le fichier puisse être réimporté dans Massar.
-- **Saisir** : un seul élève à l'écran ; **Précédent / Suivant**, ou recherche par nom en arabe ou en français (sans tenir compte des accents ni des harakat).
+- **Paramètres** (bouton dans la liste) :
+  - *Informations affichées* : pour chaque info (Titre, Niveau, Classe, Matière, Semestre, Année scolaire…), la cellule qui la contient (ex. `D9`). On peut renommer, retirer ou ajouter des informations. Le Titre sert de titre à la page.
+  - *Lignes du tableau* : lignes des titres et du premier élève (détectées automatiquement, modifiables).
+  - *Éléments cachés* : lignes/cellules cachées et colonnes cachées ignorées par défaut.
+  - *Colonnes détectées* : rôle de chaque colonne (N°, Nom, Date, Note, Autre info, Ignorer).
+  - Les réglages restent sur l'appareil et sont réutilisés pour les fichiers de même forme ; « Rétablir la détection automatique » les efface.
+- **Saisir** : un seul élève à l'écran, son nom complet sur une ligne dans une liste déroulante pour choisir directement un élève ; **Précédent / Suivant**, ou recherche par nom en arabe ou en français (sans tenir compte des accents ni des harakat).
 - Raccourcis : `Entrée` passe à la case suivante puis à l'élève suivant, `Page↑ / Page↓` change d'élève, `Ctrl+F` lance la recherche.
 - Notes acceptées : de 0 à 20, avec virgule ou point.
 - Les notes non enregistrées sont gardées et proposées à la réouverture du même fichier.
