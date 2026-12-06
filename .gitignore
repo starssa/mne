@@ -1,0 +1,9 @@
+node_modules/
+www/vendor/
+www/native.js
+android/
+ios/
+src-tauri/target/
+src-tauri/gen/
+out/
+*.jks

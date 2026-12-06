@@ -1,0 +1,136 @@
+name: Build Massar Note Edit
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  desktop:
+    name: Bureau (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-22.04, args: '', target: '' }
+          - { name: windows, os: windows-latest, args: '', target: '' }
+          - { name: macos, os: macos-latest, args: '--target universal-apple-darwin', target: 'universal-apple-darwin/' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.name == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Dépendances Linux
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npx tauri build ${{ matrix.args }}
+      - name: Rassembler les fichiers
+        shell: bash
+        run: |
+          mkdir -p out
+          B="src-tauri/target/${{ matrix.target }}release"
+          find "$B/bundle" -maxdepth 2 -type f \( -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.msi' -o -name '*-setup.exe' -o -name '*.dmg' \) -exec cp {} out/ \;
+          if [ "${{ matrix.name }}" = windows ]; then cp "$B/massar-note-edit.exe" out/MassarNoteEdit-portable-windows-x64.exe; fi
+          cd out && for f in *; do mv "$f" "$(echo "$f" | tr ' ' '-')" 2>/dev/null || true; done; ls -la
+      - uses: actions/upload-artifact@v4
+        with: { name: 'mne-${{ matrix.name }}', path: out/*, if-no-files-found: error }
+
+  android:
+    name: Android (APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - run: npm ci && npm run build
+      - run: npx cap add android
+      - name: Icônes
+        continue-on-error: true
+        run: npx capacitor-assets generate --android --iconBackgroundColor '#1f4fbf' --splashBackgroundColor '#1f4fbf'
+      - run: npx cap sync android
+      - name: Construire l'APK
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          mkdir -p out
+          cd android
+          chmod +x gradlew
+          if [ -n "$KS" ]; then
+            # APK signé avec votre clé (mises à jour possibles sans désinstaller)
+            ./gradlew --no-daemon assembleRelease
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/mne.jks"
+            BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/mne.jks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" \
+              --out ../out/MassarNoteEdit-android.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../out/MassarNoteEdit-android.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: mne-android, path: out/*, if-no-files-found: error }
+
+  ios:
+    name: iOS (IPA non signée)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with: { xcode-version: latest-stable }
+      - uses: actions/setup-node@v4
+        with: { node-version: '${{ env.NODE_VERSION }}', cache: npm }
+      - run: npm ci && npm run build
+      - run: npx cap add ios
+      - name: Icônes
+        continue-on-error: true
+        run: npx capacitor-assets generate --ios --iconBackgroundColor '#1f4fbf' --splashBackgroundColor '#1f4fbf'
+      - name: Rendre le dossier visible dans l'app Fichiers
+        run: |
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$P"
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$P"
+      - run: npx cap sync ios
+      - name: Construire l'IPA
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then T="-workspace App.xcworkspace"; else T="-project App.xcodeproj"; fi
+          xcodebuild $T -scheme App -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -40
+          mkdir -p "$RUNNER_TEMP/Payload" "$GITHUB_WORKSPACE/out"
+          cp -R "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/out/MassarNoteEdit-ios-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: mne-ios, path: out/*, if-no-files-found: error }
+
+  release:
+    name: Publier la version
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v') }}
+    needs: [desktop, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

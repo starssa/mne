@@ -1,0 +1,30 @@
+{
+  "name": "massar-note-edit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Massar Note Edit — saisie des notes des élèves dans les fichiers Excel (Massar)",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "tauri": "tauri",
+    "desktop": "npm run build && tauri dev"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/share": "^9.0.2",
+    "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "jszip": "^3.10.2",
+    "xlsx": "0.18.5"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.1.0",
+    "@tauri-apps/cli": "^2.13.0",
+    "esbuild": "^0.28.2"
+  }
+}

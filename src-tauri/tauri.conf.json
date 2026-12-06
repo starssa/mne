@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Massar Note Edit",
+  "version": "1.0.0",
+  "identifier": "ma.starssa.mne",
+  "build": {
+    "frontendDist": "../www",
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Massar Note Edit",
+        "width": 1100,
+        "height": 800,
+        "minWidth": 380,
+        "minHeight": 520,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Education",
+    "shortDescription": "Saisie des notes des élèves (fichiers Massar)",
+    "copyright": "starssa",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } }
+  }
+}

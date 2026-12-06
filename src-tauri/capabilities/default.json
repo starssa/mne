@@ -1,0 +1,13 @@
+{
+  "identifier": "default",
+  "description": "Ouvrir et enregistrer les fichiers Excel choisis par l'utilisateur",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-save",
+    "fs:allow-read-file",
+    "fs:allow-write-file",
+    { "identifier": "fs:scope", "allow": [{ "path": "**" }] }
+  ]
+}
