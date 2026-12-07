@@ -16,6 +16,7 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
 - À l'enregistrement, seules les cellules de notes modifiées changent : le reste du fichier (protection, validations, format interne de Massar) reste identique octet par octet, pour que le fichier puisse être réimporté dans Massar.
 - **Paramètres** (bouton dans la liste, s'ouvre dans une fenêtre) :
   - *Informations affichées* : pour chaque info (Titre, Niveau, Classe, Matière, Semestre, Année scolaire…), la cellule qui la contient (ex. `D9`). Par défaut, les cellules des exports Massar : Titre `F4`, Académie `D7`, Direction `I7`, Établissement `O7`, Niveau `D9`, Classe `I9`, Professeur `O9`, Semestre `D11`, Matière `O11`, Année scolaire `D13`. On peut renommer, retirer ou ajouter des informations. Le Titre sert de titre à la page.
+  - *Feuille* : seulement si le classeur a plusieurs feuilles visibles (les feuilles cachées sont ignorées ; `NotesCC` est ouverte d'office).
   - *Lignes du tableau* : lignes des titres et du premier élève (détectées automatiquement, modifiables).
   - *Éléments cachés* : lignes/cellules cachées et colonnes cachées ignorées par défaut.
   - *Colonnes détectées* : rôle de chaque colonne (N°, Nom, Date, Note, Autre info, Ignorer).

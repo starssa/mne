@@ -74,6 +74,7 @@ body.noscroll{overflow:hidden}
 .linkbtn{padding:4px 14px;margin-top:8px}
 .lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lines label{font-size:13px;color:var(--mute)}
 .chk{display:flex;gap:10px;align-items:center;min-height:40px}.chk input{width:20px;height:20px}
+.pick{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px;width:100%}
 .pfoot{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .aprow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 8px}.aprow select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px;max-width:100%}
 .brow{display:grid;grid-template-columns:5.5em 5.5em minmax(0,1fr) 40px;gap:6px;align-items:center;padding:3px 0;max-width:620px}.brow span{font-size:13px;color:var(--mute)}
@@ -95,7 +96,6 @@ td.edited{color:var(--red);font-weight:700}
   <div class="top">
     <div><h1 id="fname">—</h1><div class="sub" id="sheetlbl"></div></div>
     <div class="actions">
-      <select id="sheet" class="btn hide" aria-label="Feuille"></select>
       <button class="btn main" id="go" type="button">Saisir</button>
       <button class="btn red" id="save" type="button" title="Ctrl+S">Enregistrer</button>
       <button class="btn" id="saveas" type="button" title="Ctrl+Maj+S">Enregistrer sous…</button>
@@ -116,6 +116,8 @@ td.edited{color:var(--red);font-weight:700}
         <button class="linkbtn" id="addf" type="button">+ Ajouter une information</button>
       </div>
       <div>
+        <div id="sheetbox" class="hide"><h3>Feuille</h3>
+          <select id="sheet" class="pick" aria-label="Feuille du classeur"></select></div>
         <h3>Lignes du tableau</h3>
         <div class="lines">
           <div><label for="l1">Titres (1re ligne)</label><input type="number" min="1" id="l1"></div>
@@ -254,9 +256,12 @@ async function openBuffer(buf,name,path=''){
     const wb=XLSX.read(buf,{type:'array',cellDates:false,cellStyles:true});
     const isXlsx=new Uint8Array(buf.slice(0,2))[0]===0x50; // zip = PK
     S={name,path,buf,isXlsx,wb,edits:new Map(),fix:isXlsx?await strFixes(buf):[]};
-    const sel=$('sheet');sel.innerHTML=wb.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
-    sel.classList.toggle('hide',wb.SheetNames.length<2);
-    const nc=wb.SheetNames.findIndex(n=>/notescc/i.test(n));sel.value=Math.max(0,nc);loadSheet(Math.max(0,nc));
+    // choix de feuille (dans Paramètres) seulement s'il y a plusieurs feuilles visibles ; Massar : NotesCC d'office
+    const vis=wb.SheetNames.map((n,i)=>({n,i})).filter(({i})=>!wb.Workbook?.Sheets?.[i]?.Hidden);
+    $('sheet').innerHTML=vis.map(({n,i})=>`<option value="${i}">${esc(n)}</option>`).join('');
+    $('sheetbox').classList.toggle('hide',vis.length<2);
+    const nc=wb.SheetNames.findIndex(n=>/notescc/i.test(n)),first=nc>=0?nc:(vis[0]?.i??0);
+    $('sheet').value=first;loadSheet(first);
     $('open').classList.add('hide');$('list').classList.remove('hide');$('loadmsg').textContent='';
     checkDraft();
   }catch(e){$('loadmsg').textContent='Impossible de lire ce fichier : '+e.message;}
@@ -372,7 +377,7 @@ function renderInfos(){
   $('fname').textContent=title?.v||S.name;
   const pick=l=>shown.find(f=>f.label===l)?.v;
   const sub=[title?S.name:'',pick('Classe'),pick('Matière'),pick('Semestre'),pick('Année scolaire')].filter(Boolean);
-  $('sheetlbl').textContent=sub.join('  ·  ')||(S.wb.SheetNames.length>1?'Feuille : '+S.wb.SheetNames[S.sheet]:'');
+  $('sheetlbl').textContent=sub.join('  ·  ')||(!$('sheetbox').classList.contains('hide')?'Feuille : '+S.wb.SheetNames[S.sheet]:'');
   $('sheetlbl').dir=isAr(sub.join(''))?'rtl':'ltr';
   const rest=shown.filter(f=>f.label!=='Titre');
   if(rest.length){$('infos').dir=isAr(rest.map(f=>f.v).join(''))?'rtl':'ltr';
@@ -432,8 +437,8 @@ $('hrows').onchange=e=>{CFG.hideRows=e.target.checked;saveCfg();reload();};
 $('hcols').onchange=e=>{CFG.hideCols=e.target.checked;saveCfg();reload();};
 $('reset').onclick=()=>{delete CFG.layouts[S.sig];CFG.fields=null;CFG.rows=null;CFG.hideRows=CFG.hideCols=true;saveCfg();reload();};
 $('tbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(tr)startEntry(+tr.dataset.i);});
-$('sheet').addEventListener('change',e=>{if(S.edits.size&&!confirmBox())return e.target.value=S.sheet;S.edits.clear();loadSheet(+e.target.value);});
-const confirmBox=()=>{$('savemsg').textContent='Enregistrez d\'abord le fichier : changer de feuille effacerait les notes saisies.';return false;};
+$('sheet').addEventListener('change',e=>{if(S.edits.size){toast('Enregistrez d\'abord le fichier : changer de feuille effacerait les notes saisies.',6000);e.target.value=S.sheet;return;}
+  loadSheet(+e.target.value);openSettings(true);});
 $('go').onclick=()=>startEntry(Math.max(0,S.students.findIndex(s=>!filled(s))));
 $('close').onclick=async()=>{if(!await confirmLeave())return;
   S=null;$('list').classList.add('hide');$('open').classList.remove('hide');$('file').value='';$('savemsg').textContent='';};
