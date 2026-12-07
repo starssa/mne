@@ -35,7 +35,7 @@ button,select,input{font:inherit;color:inherit}
 </style>
 <section id="open" class="band">
   <h1>Massar Note Edit</h1>
-  <p class="lead mute">Saisie des notes, élève par élève. Ouvrez la liste d'une classe (.xlsx ou .xls). Lignes 1 à 14 : informations, lignes 16-17 : titres des colonnes, élèves à partir de la ligne 18. Le fichier n'est envoyé nulle part : tout se passe dans ce navigateur.</p>
+  <p class="lead mute">Saisie des notes, élève par élève. Ouvrez la liste d'une classe (.xlsx ou .xls). Lignes 1 à 14 : informations, lignes 16-17 : titres des colonnes, élèves à partir de la ligne 18. Le fichier n'est envoyé nulle part : tout se passe sur cet appareil.</p>
   <div class="drop" id="drop">
     <p><strong>Déposez le fichier ici</strong></p>
     <p class="mute">ou</p>
@@ -67,12 +67,17 @@ td.nm{white-space:nowrap}
 .lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.lines label{font-size:13px;color:var(--mute)}
 .chk{display:flex;gap:10px;align-items:center;min-height:40px}.chk input{width:20px;height:20px}
 .pfoot{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.aprow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0 8px}.aprow select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px;max-width:100%}
+.brow{display:grid;grid-template-columns:5.5em 5.5em minmax(0,1fr) 40px;gap:6px;align-items:center;padding:3px 0;max-width:620px}.brow span{font-size:13px;color:var(--mute)}
+.brow input.bad{border-color:var(--red)!important;background:light-dark(#fde8e7,#3a1a1a)!important}
+.brow button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.apbtns{display:flex;flex-wrap:wrap;gap:0 8px}
 .maprow{display:grid;grid-template-columns:3.5em minmax(0,1fr) 11em;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
 .maprow select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start}
 th{font-weight:500;color:var(--mute);background:var(--bg);position:sticky;top:0}
-td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.n,th.n{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}td.ap{white-space:nowrap}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--rule)}
 td.edited{color:var(--red);font-weight:700}
 .draft{background:light-dark(#fff4d6,#3a3016);border-radius:12px;padding:12px 16px;margin-top:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -113,6 +118,12 @@ td.edited{color:var(--red);font-weight:700}
         <label class="chk"><input type="checkbox" id="hcols"> Ignorer les colonnes cachées</label>
       </div>
     </div>
+    <h3>Appréciation automatique</h3>
+    <label class="chk"><input type="checkbox" id="apon"> Remplir automatiquement la colonne d'appréciation (« - ») selon la note</label>
+    <div class="aprow"><label for="apsrc">Note utilisée</label><select id="apsrc"></select></div>
+    <div id="bands"></div>
+    <div class="apbtns"><button class="linkbtn" id="addb" type="button">+ Ajouter un intervalle</button><button class="linkbtn" id="bfr" type="button">Barème suggéré (français)</button><button class="linkbtn" id="bar" type="button">Barème suggéré (العربية)</button><button class="linkbtn" id="apall" type="button">Remplir pour tous les élèves</button></div>
+    <p class="mute" id="apmsg" role="status"></p>
     <h3>Colonnes détectées (modifiable)</h3>
     <div id="map"></div>
     <div class="pfoot"><button class="btn" id="reset" type="button">Rétablir la détection automatique</button><button class="btn main" id="setclose" type="button">Fermer</button></div>
@@ -143,6 +154,7 @@ td.edited{color:var(--red);font-weight:700}
 .grades input:focus{border-color:var(--blue);outline:none}
 .grades input.bad{border-color:var(--red);background:light-dark(#fde8e7,#3a1a1a)}
 .grades small{display:block;min-height:1.3em;font-size:13px;color:var(--mute)}
+.grades .ap{grid-column:1/-1}.grades input.txt{font-size:20px;font-weight:500;min-height:52px;text-align:start;padding:6px 14px;color:var(--ink)}
 .step{display:flex;gap:12px;margin-top:20px}.step .btn{flex:1;min-height:56px;font-size:18px}
 .keys{font-size:13px;margin-top:12px}
 kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;font-size:12px}
@@ -178,7 +190,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 // Index 0 = ligne 1 d'Excel. Par défaut : infos lignes 1-14, titres 16-17, élèves dès 18 ; la ligne de titres réelle est détectée.
 let H1=15,H2=16,FIRST=17;
 const NATIVE=window.MNE_NATIVE||null; // pont natif (bureau Tauri / mobile Capacitor), absent dans un navigateur
-const ROLES={'':'Ignorer',num:'N°',name:'Nom',date:'Date de naissance',info:'Autre info',grade:'Note'};
+const ROLES={'':'Ignorer',num:'N°',name:'Nom',date:'Date de naissance',info:'Autre info',grade:'Note',appre:'Appréciation'};
 
 let S=null; // {name,buf,isXlsx,wb,sheet,raw,cols,roles,students,edits:Map}
 /* réglages (gardés sur l'appareil) : informations, lignes, éléments cachés, rôles des colonnes par forme de fichier */
@@ -188,6 +200,10 @@ const saveCfg=()=>{try{localStorage.setItem('mne:settings',JSON.stringify(CFG));
 const FIELD_DEFS=[['Titre',null],['Académie',/^(الاكاديميه|academie)/],['Direction',/^(المديريه|direction)/],['Établissement',/^(الموسسه|etablissement|lycee|college)/],
   ['Niveau',/^(المستوي|niveau)/],['Classe',/^(القسم|classe)/],['Matière',/^(الماده|matiere)/],['Semestre',/^(الدوره|semestre)/],
   ['Année scolaire',/^(السنه الدراسيه|annee scolaire|annee)/],['Professeur',/^(الاستاذ|professeur|enseignant)/]];
+/* barèmes d'appréciation suggérés : [de, à, mot] */
+const BAREME={fr:[[0,3.99,'Faible'],[4,5.99,'Très insuffisant'],[6,7.99,'Insuffisant'],[8,9.99,'Proche de la moyenne'],[10,11.99,'Passable'],[12,13.99,'Assez bien'],[14,15.99,'Bien'],[16,17.99,'Très bien'],[18,20,'Excellent']],
+  ar:[[0,3.99,'ضعيف جدا'],[4,5.99,'ضعيف'],[6,7.99,'غير كاف'],[8,9.99,'قريب من المعدل'],[10,11.99,'متوسط'],[12,13.99,'مستحسن'],[14,15.99,'حسن'],[16,17.99,'حسن جدا'],[18,20,'ممتاز']]};
+CFG.appre=Object.assign({on:false,src:'avg',bands:BAREME.fr},CFG.appre||{});
 let cur=0,downloads=null;
 (window.claude?.use?.('downloads')||Promise.resolve(null)).then(d=>downloads=d).catch(()=>{});
 
@@ -267,7 +283,8 @@ function loadSheet(i){
     const a=head[0][c]||'',b=H2>H1?head[1][c]||'':'';
     const generic=/^(النقطه|note|notes)$/.test(norm(b)); // sous-titre « النقطة » : le nom du contrôle suffit
     const h=!b||a===b||generic?a||b:a?a+' / '+b:b;
-    if(h)S.cols.push({c,h,sub:norm(b),hidden:S.hidCol(c)});
+    const dash=t=>/^[\s\-–—_.]+$/.test(t); // colonne titrée « - » : appréciation
+    if(h)S.cols.push({c,h,sub:norm(b),hidden:S.hidCol(c),ap:dash(a)||dash(b)||/apprec|observ|mention|ملاحظ|تقدير/.test(norm(h))});
   }
   S.sig=S.cols.map(x=>x.c+':'+x.h).join('|');
   S.roles=Object.assign(guessRoles(S.cols),CFG.layouts[S.sig]||{});
@@ -276,10 +293,12 @@ function loadSheet(i){
 }
 function guessRoles(cols){
   const R={};let afterId=false;
-  for(const {c,h,sub,hidden} of cols){const t=norm(h);
-    if(hidden)R[c]='';
+  const used=c=>S.raw.some((row,r)=>r>=FIRST&&!S.hidRow(r)&&String(row?.[c]??'').trim());
+  for(const {c,h,sub,hidden,ap} of cols){const t=norm(h);
+    if(ap)R[c]=used(c)||CFG.appre.on?'appre':''; // ignorée tant qu'elle est vide, sauf remplissage automatique
+    else if(hidden)R[c]='';
     else if(/التغيب|غياب|absence|absent/.test(t+' '+sub))R[c]='';
-    else if(/code|massar|مسار|رمز|moyenne|معدل|total|مجموع|observ|ملاحظ/.test(t))R[c]='info';
+    else if(/code|massar|مسار|رمز|moyenne|معدل|total|مجموع/.test(t))R[c]='info';
     else if(/^(n|no|num|numero|رقم|ر ت|رت|ت)( |$)|^n$|ordre|رقم التلميذ|رقم الترتيب/.test(t)&&!Object.values(R).includes('num'))R[c]='num';
     else if(/date|naiss|تاريخ|ازدياد|الولاده/.test(t)){R[c]='date';afterId=true;}
     else if(isNameHdr(t)&&!Object.values(R).includes('name')){R[c]='name';afterId=true;}
@@ -318,11 +337,11 @@ function renderList(){
   renderInfos();
   $('tbl').dir=isAr(S.cols.map(x=>x.h).join(''))?'rtl':'ltr';
   $('map').innerHTML=S.cols.map(({c,h,hidden})=>`<div class="maprow"><span class="mute">${esc(XLSX.utils.encode_col(c))}</span><span dir="auto">${esc(h)}${hidden?' <span class="mute">(cachée)</span>':''}</span><select data-c="${c}" aria-label="Rôle de la colonne ${esc(h)}">${Object.entries(ROLES).map(([v,l])=>`<option value="${v}"${(S.roles[c]||'')===v?' selected':''}>${l}</option>`).join('')}</select></div>`).join('');
-  const G=colsOf('grade'),cols=[...colsOf('num'),...colsOf('name'),...colsOf('date'),...G];
-  $('tbl').tHead.innerHTML='<tr>'+cols.map(x=>`<th dir="auto">${esc(x.h)}</th>`).join('')+'</tr>';
-  $('tbl').tBodies[0].innerHTML=S.students.map((s,i)=>`<tr data-i="${i}">`+cols.map(x=>{const g=S.roles[x.c]==='grade',e=S.edits.has(k(s.r,x.c));return `<td dir="auto" class="${g?'n':''}${S.roles[x.c]==='name'?'nm':''}${e?' edited':''}">${esc(val(s,x.c))}</td>`}).join('')+'</tr>').join('');
+  const G=colsOf('grade'),cols=[...colsOf('num'),...colsOf('name'),...colsOf('date'),...G,...colsOf('appre')];
+  $('tbl').tHead.innerHTML='<tr>'+cols.map(x=>`<th dir="auto"${S.roles[x.c]==='grade'?' class="n"':''}>${esc(x.h)}</th>`).join('')+'</tr>';
+  $('tbl').tBodies[0].innerHTML=S.students.map((s,i)=>`<tr data-i="${i}">`+cols.map(x=>{const g=S.roles[x.c]==='grade',e=S.edits.has(k(s.r,x.c));return `<td dir="auto" class="${g?'n':''}${S.roles[x.c]==='name'?'nm':''}${S.roles[x.c]==='appre'?'ap':''}${e?' edited':''}">${esc(val(s,x.c))}</td>`}).join('')+'</tr>').join('');
   const n=S.students.length,done=S.students.filter(filled).length;
-  $('stats').innerHTML=`<span><b>${n}</b>élèves</span><span><b>${G.length}</b>contrôle${G.length>1?'s':''}</span><span><b>${done}/${n}</b>fiches complètes</span><span><b>${S.edits.size}</b>notes modifiées</span>`;
+  $('stats').innerHTML=`<span><b>${n}</b>élèves</span><span><b>${G.length}</b>contrôle${G.length>1?'s':''}</span><span><b>${done}/${n}</b>fiches complètes</span><span><b>${S.edits.size}</b>modifications</span>`;
   $('barfill').style.width=n?done/n*100+'%':0;
   $('go').disabled=!n||!G.length;
   if(!colsOf('name').length||!G.length){openSettings(true);$('savemsg').textContent=!colsOf('name').length?'Indiquez la colonne « Nom » dans les paramètres.':'Indiquez au moins une colonne « Note » dans les paramètres.';}
@@ -354,7 +373,31 @@ function openSettings(open=$('settings').classList.contains('hide')){
   $('settings').classList.toggle('hide',!open);$('setbtn').setAttribute('aria-expanded',open);
   if(!open)return;renderFields();
   $('l1').value=H1+1;$('l2').value=H2+1;$('l3').value=FIRST+1;$('hrows').checked=CFG.hideRows;$('hcols').checked=CFG.hideCols;
+  renderAppre();
 }
+const fmt=n=>String(n).replace('.',',');
+function renderAppre(){
+  $('apon').checked=CFG.appre.on;
+  $('apsrc').innerHTML=`<option value="avg">Moyenne des notes saisies (ou la note s'il n'y en a qu'une)</option>`+colsOf('grade').map(x=>`<option value="${x.c}">${esc(x.h)}</option>`).join('');
+  $('apsrc').value=colsOf('grade').some(x=>String(x.c)===String(CFG.appre.src))?CFG.appre.src:'avg';
+  $('bands').innerHTML=`<div class="brow"><span>de</span><span>à</span><span>appréciation</span><span></span></div>`+CFG.appre.bands.map((b,i)=>
+    `<div class="brow" data-i="${i}"><input type="text" inputmode="decimal" data-j="0" value="${fmt(b[0])}" aria-label="de"><input type="text" inputmode="decimal" data-j="1" value="${fmt(b[1])}" aria-label="à"><input type="text" data-j="2" dir="auto" value="${esc(b[2])}" aria-label="appréciation"><button type="button" data-del aria-label="Retirer l'intervalle">×</button></div>`).join('');
+  $('apmsg').textContent=CFG.appre.on&&!colsOf('appre').length?'Aucune colonne d\'appréciation trouvée : donnez le rôle « Appréciation » à une colonne ci-dessous.':'';
+}
+const saveBands=()=>{CFG.appre.bands.sort((a,b)=>a[0]-b[0]);saveCfg();};
+$('apon').onchange=e=>{CFG.appre.on=e.target.checked;saveCfg();reload();};
+$('apsrc').onchange=e=>{CFG.appre.src=e.target.value;saveCfg();};
+$('bands').addEventListener('input',e=>{const row=e.target.closest('.brow[data-i]');if(!row)return;const b=CFG.appre.bands[+row.dataset.i],j=+e.target.dataset.j;
+  if(j===2){b[2]=e.target.value;saveCfg();return;}
+  const v=parseGrade(e.target.value);e.target.classList.toggle('bad',v===null||v==='');if(v===null||v==='')return;b[j]=+v;saveCfg();});
+$('bands').addEventListener('change',e=>{if(e.target.dataset.j!=='2'){saveBands();renderAppre();}});
+$('bands').addEventListener('click',e=>{if(!e.target.hasAttribute('data-del'))return;CFG.appre.bands.splice(+e.target.closest('.brow').dataset.i,1);saveCfg();renderAppre();});
+$('addb').onclick=()=>{const last=CFG.appre.bands.at(-1);CFG.appre.bands.push(last?[Math.min(20,+(last[1]+0.01).toFixed(2)),20,'']:[0,20,'']);saveCfg();renderAppre();};
+$('bfr').onclick=()=>{CFG.appre.bands=BAREME.fr.map(b=>[...b]);saveCfg();renderAppre();};
+$('bar').onclick=()=>{CFG.appre.bands=BAREME.ar.map(b=>[...b]);saveCfg();renderAppre();};
+$('apall').onclick=()=>{if(!CFG.appre.on){$('apmsg').textContent='Cochez d\'abord « Remplir automatiquement ».';return;}
+  if(!colsOf('appre').length)return renderAppre();
+  let n=0;for(const st of S.students)n+=applyAppre(st);saveDraft();renderList();openSettings(true);$('apmsg').textContent=`${n} appréciation(s) remplie(s) d'après les notes.`;};
 const keepFields=()=>{CFG.fields=S.fields.map(f=>({...f}));saveCfg();renderInfos();};
 $('setbtn').onclick=()=>openSettings();$('setclose').onclick=()=>openSettings(false);
 $('fields').addEventListener('input',e=>{const row=e.target.closest('.frow');if(!row)return;const f=S.fields[+row.dataset.i];
@@ -383,14 +426,30 @@ function show(i){
   $('pos').textContent=`Élève ${cur+1} / ${S.students.length}`+(colsOf('num').length?'  ·  N° '+val(s,colsOf('num')[0].c):'');
   $('who').value=cur;$('who').title=fullName(s);$('who').dir=isAr(fullName(s))?'rtl':'ltr';
   $('meta').innerHTML=[...colsOf('date'),...colsOf('info')].map(x=>`<span dir="auto">${esc(x.h)} : <b dir="auto">${esc(val(s,x.c))||'—'}</b></span>`).join('');
-  $('grades').innerHTML=colsOf('grade').map(x=>`<div><label for="g${x.c}" dir="auto">${esc(x.h)}</label><input id="g${x.c}" data-c="${x.c}" inputmode="decimal" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('');
+  $('grades').innerHTML=colsOf('grade').map(x=>`<div><label for="g${x.c}" dir="auto">${esc(x.h)}</label><input id="g${x.c}" data-c="${x.c}" inputmode="decimal" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('')
+    +colsOf('appre').map(x=>`<div class="ap"><label for="g${x.c}" dir="auto">Appréciation${x.h.trim()==='-'?'':' — '+esc(x.h)}${CFG.appre.on?' <span class="mute">(automatique, modifiable)</span>':''}</label><input class="txt" id="g${x.c}" data-c="${x.c}" data-ap="1" dir="auto" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('');
   $('prev').disabled=cur===0;$('next').disabled=cur===S.students.length-1;
-  const first=[...$('grades').querySelectorAll('input')].find(x=>!x.value)||$('grades').querySelector('input');first?.focus();first?.select();
+  const first=[...$('grades').querySelectorAll('input:not(.txt)')].find(x=>!x.value)||$('grades').querySelector('input');first?.focus();first?.select();
 }
-$('grades').addEventListener('input',e=>{const el=e.target,c=+el.dataset.c,s=S.students[cur],g=parseGrade(el.value);
+function setEdit(s,c,v,num){const orig=String(s.row[c]??'').trim(),same=orig===v||(num&&orig!==''&&v!==''&&+orig.replace(',','.')===+v);
+  same?S.edits.delete(k(s.r,c)):S.edits.set(k(s.r,c),v);}
+/* appréciation automatique : mot du barème selon la note (ou la moyenne des notes saisies) */
+function appreFor(s){const G=colsOf('grade'),src=CFG.appre.src,g=G.find(x=>String(x.c)===String(src));
+  const vals=(g?[g]:G).map(x=>val(s,x.c)).filter(x=>x!=='').map(x=>+String(x).replace(',','.'));
+  if(!vals.length)return null;const m=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100;
+  return (CFG.appre.bands.find(b=>m>=b[0]&&m<=b[1])||[,,''])[2];}
+function applyAppre(s){if(!CFG.appre.on)return 0;const w=appreFor(s);let n=0;
+  for(const a of colsOf('appre')){const cur=val(s,a.c);
+    if(w===null){if(cur&&CFG.appre.bands.some(b=>b[2]===cur))setEdit(s,a.c,'',false);}  // plus de note : on retire seulement un mot du barème
+    else if(cur!==w){setEdit(s,a.c,w,false);n++;}}
+  return n;}
+$('grades').addEventListener('input',e=>{const el=e.target,c=+el.dataset.c,s=S.students[cur];
+  if(el.dataset.ap){setEdit(s,c,el.value.trim(),false);saveDraft();return;}
+  const g=parseGrade(el.value);
   el.classList.toggle('bad',g===null);el.nextElementSibling.textContent=g===null?'Note entre 0 et 20':'';
-  if(g===null)return;const orig=String(s.row[c]??'').trim(),same=orig===g||(orig!==''&&g!==''&&+orig.replace(',','.')===+g);
-  same?S.edits.delete(k(s.r,c)):S.edits.set(k(s.r,c),g);saveDraft();});
+  if(g===null)return;setEdit(s,c,g,true);
+  applyAppre(s);for(const a of $('grades').querySelectorAll('input[data-ap]'))a.value=val(s,+a.dataset.c);
+  saveDraft();});
 function go(d){if($('grades').querySelector('.bad'))return $('grades').querySelector('.bad').focus();show(cur+d);}
 $('who').addEventListener('change',e=>{const bad=$('grades').querySelector('.bad');if(bad){e.target.value=cur;return bad.focus();}show(+e.target.value);});
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
@@ -399,7 +458,7 @@ $('entry').addEventListener('keydown',e=>{
   if(e.target.id==='q')return;
   if(e.key==='PageDown'){e.preventDefault();go(1);}else if(e.key==='PageUp'){e.preventDefault();go(-1);}
   else if(e.key==='Enter'&&e.target.matches('.grades input')){e.preventDefault();if(e.target.classList.contains('bad'))return;
-    const ins=[...$('grades').querySelectorAll('input')],j=ins.indexOf(e.target);if(j<ins.length-1){ins[j+1].focus();ins[j+1].select();}else if(cur<S.students.length-1)go(1);else $('back').click();}
+    const ins=[...$('grades').querySelectorAll(CFG.appre.on?'input:not(.txt)':'input')],j=ins.indexOf(e.target);if(j<ins.length-1){ins[j+1].focus();ins[j+1].select();}else if(cur<S.students.length-1)go(1);else $('back').click();}
 });
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='f'&&!$('entry').classList.contains('hide')){e.preventDefault();$('q').focus();}});
 
@@ -433,12 +492,16 @@ const ROW_RE=/<((?:\w+:)?)row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/\1row>)/g;
 const colNum=ref=>XLSX.utils.decode_col(ref.replace(/\d+$/,''));
 function patchSheet(xml,edits,firstRow){
   const pre=(/<(\w+:)?worksheet\b/.exec(xml)||[])[1]||'';
-  const cell=(attrs,v)=>{const a=attrs.replace(/\s+t="[^"]*"/,'').replace(/\s*\/?\s*$/,'');
-    return v===''?`<${pre}c${a}/>`:`<${pre}c${a}><${pre}v>${v}</${pre}v></${pre}c>`;};
+  const str=/\bt="str"/.test(xml); // même forme de texte que le fichier (Massar écrit t="str")
+  const xe=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const cell=(attrs,e)=>{const a=attrs.replace(/\s+t="[^"]*"/,'').replace(/\s*\/?\s*$/,'');
+    if(e.v==='')return `<${pre}c${a}/>`;
+    if(!e.txt)return `<${pre}c${a}><${pre}v>${e.v}</${pre}v></${pre}c>`;
+    return str?`<${pre}c${a} t="str"><${pre}v>${xe(e.v)}</${pre}v></${pre}c>`:`<${pre}c${a} t="inlineStr"><${pre}is><${pre}t>${xe(e.v)}</${pre}t></${pre}is></${pre}c>`;};
   const todo=new Map(edits);
   xml=xml.replace(CELL_RE,(w,p,attrs)=>{const ref=(/\br="([A-Z]+\d+)"/.exec(attrs)||[])[1];
     if(!ref||!todo.has(ref))return w;const v=todo.get(ref);todo.delete(ref);return cell(attrs,v);});
-  const add=[...todo].filter(([,v])=>v!=='');if(!add.length)return xml;
+  const add=[...todo].filter(([,e])=>e.v!=='');if(!add.length)return xml;
   const styleOf=col=>{const m=new RegExp(`<${pre}c\\b[^>]*\\br="${col}(\\d+)"[^>]*\\bs="(\\d+)"`,'g');let x;
     while((x=m.exec(xml)))if(+x[1]>firstRow)return ` s="${x[2]}"`;return '';};
   const byRow=new Map();for(const [ref,v] of add){const r=+ref.match(/\d+$/)[0];(byRow.get(r)||byRow.set(r,[]).get(r)).push([ref,v]);}
@@ -456,13 +519,13 @@ async function buildXlsx(){
   const zip=await JSZip.loadAsync(S.buf),dec=new TextDecoder('utf-8',{ignoreBOM:true});
   const path=(await sheetPaths(zip))[S.sheet];
   const f=zip.file(path),xml=dec.decode(await f.async('uint8array'));
-  const edits=new Map([...S.edits].map(([key,v])=>{const [r,c]=key.split(',').map(Number);return [XLSX.utils.encode_cell({r,c}),v];}));
+  const edits=new Map([...S.edits].map(([key,v])=>{const [r,c]=key.split(',').map(Number);return [XLSX.utils.encode_cell({r,c}),{v,txt:S.roles[c]==='appre'}];}));
   zip.file(path,new TextEncoder().encode(patchSheet(xml,edits,FIRST)),{createFolders:false,date:f.date});
   return zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6},mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function buildFromXls(){ // .xls : réécrit en .xlsx (la mise en forme peut changer)
   const ws=S.ws;for(const [key,v] of S.edits){const [r,c]=key.split(',').map(Number),ref=XLSX.utils.encode_cell({r,c});
-    if(v==='')delete ws[ref];else ws[ref]={t:'n',v:+v};
+    if(v==='')delete ws[ref];else ws[ref]=S.roles[c]==='appre'?{t:'s',v}:{t:'n',v:+v};
     const rg=XLSX.utils.decode_range(ws['!ref']);rg.e.r=Math.max(rg.e.r,r);rg.e.c=Math.max(rg.e.c,c);ws['!ref']=XLSX.utils.encode_range(rg);}
   return new Blob([XLSX.write(S.wb,{type:'array',bookType:'xlsx'})]);
 }
@@ -476,7 +539,7 @@ $('save').onclick=async()=>{
     if(!nat&&downloads){await downloads.save({filename:fn.replace(/\.xlsm$/i,'.xlsx'),data:blob});}
     else if(!nat){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
     try{localStorage.removeItem(dkey())}catch{}
-    m.textContent=`Fichier « ${fn} » enregistré${nat?.where?' dans '+nat.where:''} (${S.edits.size} note(s) modifiée(s)).`+(S.isXlsx?'':' Converti au format .xlsx.');
+    m.textContent=`Fichier « ${fn} » enregistré${nat?.where?' dans '+nat.where:''} (${S.edits.size} modification(s)).`+(S.isXlsx?'':' Converti au format .xlsx.');
   }catch(e){m.textContent=e?.code==='declined'?'Enregistrement annulé.':'Échec de l\'enregistrement : '+(e?.message||e?.code||e)+'. Vos notes restent ici, réessayez.';}
 };
 

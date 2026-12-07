@@ -10,6 +10,7 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
   - lignes **1 à 14** : informations (établissement, classe, matière…), affichées à l'ouverture ;
   - lignes **16 et 17** : titres des colonnes (N°, nom complet, date de naissance, contrôle 1, contrôle 2…), en arabe, en français ou les deux ;
   - à partir de la ligne **18** : la liste des élèves.
+- La colonne d'appréciation « - » est ignorée tant qu'elle est vide, et affichée dès qu'elle contient quelque chose.
 - Une liste peut contenir **un seul devoir** ou **plusieurs** (2, 3…). Les colonnes sont détectées automatiquement et se corrigent dans « Colonnes détectées ».
 - **Compatible avec les exports Massar** (`export_notesCC_*.xlsx`) : la feuille `NotesCC` est ouverte d'office, chaque contrôle (الفرض الأول، الثاني، الثالث، الأنشطة المندمجة) n'apparaît qu'une fois, les colonnes d'absence cachées (التغيب) sont ignorées, et l'en-tête (القسم، المادة، الدورة…) s'affiche dans le sens de lecture arabe.
 - À l'enregistrement, seules les cellules de notes modifiées changent : le reste du fichier (protection, validations, format interne de Massar) reste identique octet par octet, pour que le fichier puisse être réimporté dans Massar.
@@ -18,6 +19,21 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
   - *Lignes du tableau* : lignes des titres et du premier élève (détectées automatiquement, modifiables).
   - *Éléments cachés* : lignes/cellules cachées et colonnes cachées ignorées par défaut.
   - *Colonnes détectées* : rôle de chaque colonne (N°, Nom, Date, Note, Autre info, Ignorer).
+  - *Appréciation automatique* : remplit la colonne d'appréciation (titrée « - ») selon la note, ou la moyenne des notes saisies. Barème modifiable, avec deux barèmes suggérés :
+
+    | Note | Français | العربية |
+    |---|---|---|
+    | 0 – 3,99 | Faible | ضعيف جدا |
+    | 4 – 5,99 | Très insuffisant | ضعيف |
+    | 6 – 7,99 | Insuffisant | غير كاف |
+    | 8 – 9,99 | Proche de la moyenne | قريب من المعدل |
+    | 10 – 11,99 | Passable | متوسط |
+    | 12 – 13,99 | Assez bien | مستحسن |
+    | 14 – 15,99 | Bien | حسن |
+    | 16 – 17,99 | Très bien | حسن جدا |
+    | 18 – 20 | Excellent | ممتاز |
+
+    L'appréciation reste modifiable élève par élève ; « Remplir pour tous les élèves » l'applique aux notes déjà saisies.
   - Les réglages restent sur l'appareil et sont réutilisés pour les fichiers de même forme ; « Rétablir la détection automatique » les efface.
 - **Saisir** : un seul élève à l'écran, son nom complet sur une ligne dans une liste déroulante pour choisir directement un élève ; **Précédent / Suivant**, ou recherche par nom en arabe ou en français (sans tenir compte des accents ni des harakat).
 - Raccourcis : `Entrée` passe à la case suivante puis à l'élève suivant, `Page↑ / Page↓` change d'élève, `Ctrl+F` lance la recherche.
