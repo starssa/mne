@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# un nouveau push sur main annule le build précédent encore en cours (pas les versions taguées)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   NODE_VERSION: 24
 
@@ -22,7 +27,8 @@ jobs:
         include:
           - { name: linux, os: ubuntu-22.04, args: '', target: '' }
           - { name: windows, os: windows-latest, args: '', target: '' }
-          - { name: macos, os: macos-latest, args: '--target universal-apple-darwin', target: 'universal-apple-darwin/' }
+          # Mac Intel : les Mac arm64 de GitHub sont souvent saturés ; l'appli reste universelle (Intel + Apple Silicon)
+          - { name: macos, os: macos-15-intel, args: '--target universal-apple-darwin', target: 'universal-apple-darwin/' }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -91,7 +97,7 @@ jobs:
 
   ios:
     name: iOS (IPA non signée)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
