@@ -50,13 +50,18 @@ button,select,input{font:inherit;color:inherit}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
 .infos{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 24px}
 .infos div{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 14px}
-.infos .lbl{color:var(--mute)}.infos .lbl::after{content:" :"}
+.infos .lbl{color:var(--mute)}.infos .wide{grid-column:1/-1}.infos .wide span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.infos .lbl::after{content:" :"}
 .stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin:18px 0 6px;font-size:15px}
 .stats b{font-size:22px;display:block;line-height:1.1}
 .bar{height:8px;border-radius:9px;background:var(--rule);overflow:hidden;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--ok);width:0}
 td.nm{white-space:nowrap}
 #fname{overflow-wrap:anywhere}.sub{color:var(--mute);font-size:15px}
-.panel{margin:16px 0 20px;background:var(--card);border:2px solid var(--blue);border-radius:16px;padding:clamp(16px,3vw,26px)}
+.modal{position:fixed;inset:0;z-index:30;background:#0b1430a8;overflow-y:auto;overscroll-behavior:contain;display:flex;justify-content:center;align-items:flex-start;
+  padding:max(20px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+.panel{width:100%;max-width:1000px;background:var(--card);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 24px 70px #0006}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px;line-height:1;cursor:pointer;flex:none}
+body.noscroll{overflow:hidden}
 .panel h2{margin-bottom:4px}.panel h3{font-size:16px;margin:18px 0 6px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:4px 32px}
 .panel input[type=text],.panel input[type=number]{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px;width:100%}
@@ -76,7 +81,7 @@ td.nm{white-space:nowrap}
 .maprow select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px}
 table{border-collapse:collapse;width:100%;background:var(--card);font-size:15px}
 th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:start}
-th{font-weight:500;color:var(--mute);background:var(--bg);position:sticky;top:0}
+th{font-weight:500;color:var(--mute);background:var(--bg);position:sticky;top:0;text-align:center}
 td.n,th.n{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}td.ap{white-space:nowrap}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--rule)}
 td.edited{color:var(--red);font-weight:700}
@@ -89,15 +94,16 @@ td.edited{color:var(--red);font-weight:700}
     <div class="actions">
       <select id="sheet" class="btn hide" aria-label="Feuille"></select>
       <button class="btn main" id="go" type="button">Saisir</button>
-      <button class="btn red" id="save" type="button">Enregistrer le fichier</button>
+      <button class="btn red" id="save" type="button" title="Ctrl+S">Enregistrer</button>
+      <button class="btn" id="saveas" type="button" title="Ctrl+Maj+S">Enregistrer sous…</button>
       <button class="btn" id="setbtn" type="button" aria-expanded="false" aria-controls="settings">Paramètres</button>
       <button class="btn" id="close" type="button">Autre fichier</button>
     </div>
   </div>
   <div id="draft" class="draft hide"></div>
   <p class="msg" id="savemsg" role="status"></p>
-  <section class="panel hide" id="settings" aria-label="Paramètres">
-    <h2>Paramètres</h2>
+  <div class="modal hide" id="settings" role="dialog" aria-modal="true" aria-labelledby="settitle"><section class="panel">
+    <div class="phead"><h2 id="settitle">Paramètres</h2><button class="x" id="setx" type="button" aria-label="Fermer les paramètres">×</button></div>
     <p class="mute">Gardés sur cet appareil et réutilisés pour les fichiers de même forme.</p>
     <div class="pgrid">
       <div>
@@ -127,7 +133,7 @@ td.edited{color:var(--red);font-weight:700}
     <h3>Colonnes détectées (modifiable)</h3>
     <div id="map"></div>
     <div class="pfoot"><button class="btn" id="reset" type="button">Rétablir la détection automatique</button><button class="btn main" id="setclose" type="button">Fermer</button></div>
-  </section>
+  </section></div>
   <div class="infos" id="infos"></div>
   <div class="stats" id="stats"></div>
   <div class="bar"><i id="barfill"></i></div>
@@ -136,25 +142,22 @@ td.edited{color:var(--red);font-weight:700}
 
 <style>
 .nav{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
-.search{position:relative;flex:1 1 280px;max-width:440px}
-.search input{width:100%;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:8px 14px;font-size:16px}
-.sugg{position:absolute;inset-inline:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:10px;z-index:5;max-height:300px;overflow:auto;box-shadow:0 10px 30px #0003}
-.sugg li{padding:8px 10px;border-radius:7px;cursor:pointer}.sugg li[aria-selected=true],.sugg li:hover{background:var(--rule)}
+
 .fiche{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:clamp(20px,4vw,40px);padding-inline-start:clamp(36px,7vw,80px);position:relative;
   background-image:repeating-linear-gradient(transparent 0 35px,var(--rule) 35px 36px)}
 .fiche::before{content:"";position:absolute;inset-block:0;inset-inline-start:clamp(18px,4vw,48px);width:2px;background:var(--red);opacity:.7}
-.pos{font-size:15px;color:var(--mute)}
-.who{display:block;width:100%;font-family:inherit;font-weight:700;font-size:clamp(22px,4vw,38px);line-height:1.2;color:var(--ink);margin:.15em 0 .3em;padding:6px 10px;min-height:58px;
+.fiche{text-align:center}.pos{font-size:15px;color:var(--mute)}
+.who{display:block;width:100%;text-align:center;text-align-last:center;font-family:inherit;font-weight:700;font-size:clamp(22px,4vw,38px);line-height:1.2;color:var(--ink);margin:.15em 0 .3em;padding:6px 10px;min-height:58px;
   border:1px solid transparent;border-bottom:2px solid var(--line);border-radius:10px;background:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .who:hover,.who:focus{border-color:var(--line);background:var(--bg)}.who option{font-size:17px;font-weight:400}
-.meta{display:flex;flex-wrap:wrap;gap:4px 26px;color:var(--mute)}
-.grades{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:16px;margin-top:26px}
+.meta{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 26px;color:var(--mute)}
+.grades{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:26px}.grades>div{flex:0 1 200px}
 .grades label{display:block;font-weight:500;font-size:15px;margin-bottom:4px;overflow-wrap:anywhere}
 .grades input{width:100%;font-size:34px;font-weight:700;min-height:68px;text-align:center;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--red);font-variant-numeric:tabular-nums}
 .grades input:focus{border-color:var(--blue);outline:none}
 .grades input.bad{border-color:var(--red);background:light-dark(#fde8e7,#3a1a1a)}
 .grades small{display:block;min-height:1.3em;font-size:13px;color:var(--mute)}
-.grades .ap{grid-column:1/-1}.grades input.txt{font-size:20px;font-weight:500;min-height:52px;text-align:start;padding:6px 14px;color:var(--ink)}
+.grades>.ap{flex:1 1 100%;max-width:700px}.grades input.txt{font-size:20px;font-weight:500;min-height:52px;text-align:center;padding:6px 14px;color:var(--ink)}
 .step{display:flex;gap:12px;margin-top:20px}.step .btn{flex:1;min-height:56px;font-size:18px}
 .keys{font-size:13px;margin-top:12px}
 kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;font-size:12px}
@@ -162,10 +165,6 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;fo
 <section id="entry" class="band hide">
   <div class="nav">
     <button class="btn" id="back" type="button">← Liste</button>
-    <div class="search">
-      <input id="q" type="search" autocomplete="off" dir="auto" placeholder="Rechercher un élève (arabe ou français)… / ابحث عن تلميذ" aria-label="Rechercher un élève" role="combobox" aria-expanded="false" aria-controls="sugg">
-      <ul class="sugg hide" id="sugg" role="listbox"></ul>
-    </div>
   </div>
   <div class="fiche" id="fiche">
     <div class="pos" id="pos"></div>
@@ -177,9 +176,20 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;fo
     <button class="btn" id="prev" type="button">← Précédent</button>
     <button class="btn main" id="next" type="button">Suivant →</button>
   </div>
-  <p class="keys mute"><kbd>Entrée</kbd> case suivante puis élève suivant · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> élève précédent/suivant · <kbd>Ctrl</kbd>+<kbd>F</kbd> recherche. Notes de 0 à 20, virgule ou point.</p>
+  <p class="keys mute"><kbd>Entrée</kbd> case suivante puis élève suivant · <kbd>Page↑</kbd>/<kbd>Page↓</kbd> élève précédent/suivant · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer. Notes de 0 à 20, virgule ou point.</p>
 </section>
 
+<style>
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:40;max-width:min(92vw,640px);
+  background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;box-shadow:0 10px 30px #0005;font-size:15px;transition:opacity .2s}
+.toast.off{opacity:0;pointer-events:none}
+</style>
+<div class="toast off" id="toast" role="status" aria-live="polite"></div>
+<div class="modal hide" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="asktitle" aria-describedby="asktext"><section class="panel" style="max-width:520px;margin-top:14vh">
+  <h2 id="asktitle">Enregistrer les modifications ?</h2>
+  <p class="mute" id="asktext"></p>
+  <div class="pfoot"><button class="btn red" id="asksave" type="button">Enregistrer</button><button class="btn" id="askno" type="button">Ne pas enregistrer</button><button class="btn" id="askcancel" type="button">Annuler</button></div>
+</section></div>
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="native.js"></script>
@@ -317,11 +327,15 @@ const fullName=s=>colsOf('name').map(x=>val(s,x.c)).filter(Boolean).join(' '); /
 /* informations d'en-tête : cellules visibles au-dessus des titres */
 function infoCells(){const out=[];for(let r=0;r<H1;r++){if(S.hidRow(r))continue;const row=S.raw[r]||[];
   for(let c=0;c<row.length;c++){const t=String(row[c]??'').trim();if(t&&!S.hidCol(c))out.push({r,c,t});}}return out;}
+// Cellules des informations dans les exports Massar ; si l'une est vide, on cherche l'étiquette dans l'en-tête
+const MASSAR_REFS={'Titre':'F4','Académie':'D7','Direction':'I7','Établissement':'O7','Niveau':'D9','Classe':'I9','Matière':'O11','Semestre':'D11','Année scolaire':'D13','Professeur':'O9'};
 function autoFields(){
   const cells=infoCells(),F=[];
   const byRow=r=>cells.filter(x=>x.r===r);
   for(const [label,re] of FIELD_DEFS){
     let ref='';
+    const m=MASSAR_REFS[label],{r:mr,c:mc}=XLSX.utils.decode_cell(m);
+    if(cellText(m)&&!S.hidRow(mr)&&!S.hidCol(mc)){F.push({label,ref:m});continue;}
     if(!re){const one=cells.find(x=>byRow(x.r).length===1);if(one)ref=XLSX.utils.encode_cell(one);}
     else for(const x of cells)if(re.test(norm(x.t))){const v=byRow(x.r).find(y=>y.c>x.c);if(v){ref=XLSX.utils.encode_cell(v);break;}}
     F.push({label,ref});
@@ -359,7 +373,7 @@ function renderInfos(){
   $('sheetlbl').dir=isAr(sub.join(''))?'rtl':'ltr';
   const rest=shown.filter(f=>f.label!=='Titre');
   if(rest.length){$('infos').dir=isAr(rest.map(f=>f.v).join(''))?'rtl':'ltr';
-    $('infos').innerHTML=rest.map(f=>`<div><span class="lbl">${esc(f.label)}</span><span dir="auto">${esc(f.v)}</span></div>`).join('');}
+    $('infos').innerHTML=rest.map(f=>`<div${/^(Établissement|Niveau)$/.test(f.label)?' class="wide"':''}><span class="lbl">${esc(f.label)}</span><span dir="auto">${esc(f.v)}</span></div>`).join('');}
   else{const rows=[];for(const x of infoCells())(rows[x.r]??=[]).push(x.t);const L=rows.filter(Boolean);
     $('infos').dir=isAr(L.flat().join(''))?'rtl':'ltr';
     $('infos').innerHTML=L.map(r=>'<div>'+r.map(t=>`<span dir="auto">${esc(t)}</span>`).join('')+'</div>').join('')||'<div class="mute">Aucune information. Indiquez les cellules dans les paramètres.</div>';}
@@ -370,8 +384,10 @@ function renderFields(){
     return `<div class="frow" data-i="${i}"><input type="text" data-k="label" value="${esc(f.label)}" aria-label="Nom de l'information"><input type="text" data-k="ref" value="${esc(f.ref)}" placeholder="D9" aria-label="Cellule de ${esc(f.label)}" style="text-transform:uppercase"><span class="pv${f.ref&&v===null?' no':''}" dir="auto">${f.ref?v===null?'cellule invalide':esc(v)||'<span class="mute">(vide)</span>':'<span class="mute">non affichée</span>'}</span><button type="button" data-del aria-label="Retirer ${esc(f.label)}">×</button></div>`;}).join('');
 }
 function openSettings(open=$('settings').classList.contains('hide')){
-  $('settings').classList.toggle('hide',!open);$('setbtn').setAttribute('aria-expanded',open);
-  if(!open)return;renderFields();
+  const was=!$('settings').classList.contains('hide');
+  $('settings').classList.toggle('hide',!open);$('setbtn').setAttribute('aria-expanded',open);document.body.classList.toggle('noscroll',open);
+  if(!open){if(was)$('setbtn').focus();return;}
+  if(!was)setTimeout(()=>$('setx').focus());renderFields();
   $('l1').value=H1+1;$('l2').value=H2+1;$('l3').value=FIRST+1;$('hrows').checked=CFG.hideRows;$('hcols').checked=CFG.hideCols;
   renderAppre();
 }
@@ -399,7 +415,9 @@ $('apall').onclick=()=>{if(!CFG.appre.on){$('apmsg').textContent='Cochez d\'abor
   if(!colsOf('appre').length)return renderAppre();
   let n=0;for(const st of S.students)n+=applyAppre(st);saveDraft();renderList();openSettings(true);$('apmsg').textContent=`${n} appréciation(s) remplie(s) d'après les notes.`;};
 const keepFields=()=>{CFG.fields=S.fields.map(f=>({...f}));saveCfg();renderInfos();};
-$('setbtn').onclick=()=>openSettings();$('setclose').onclick=()=>openSettings(false);
+$('setbtn').onclick=()=>openSettings(true);$('setclose').onclick=$('setx').onclick=()=>openSettings(false);
+$('settings').addEventListener('mousedown',e=>{if(e.target===$('settings'))openSettings(false);}); // clic hors de la fenêtre
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('settings').classList.contains('hide'))openSettings(false);});
 $('fields').addEventListener('input',e=>{const row=e.target.closest('.frow');if(!row)return;const f=S.fields[+row.dataset.i];
   f[e.target.dataset.k]=e.target.dataset.k==='ref'?e.target.value.trim().toUpperCase():e.target.value;keepFields();
   const v=cellText(f.ref),pv=row.querySelector('.pv');pv.className='pv'+(f.ref&&v===null?' no':'');pv.textContent=f.ref?v===null?'cellule invalide':v||'(vide)':'non affichée';});
@@ -414,8 +432,8 @@ $('tbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if
 $('sheet').addEventListener('change',e=>{if(S.edits.size&&!confirmBox())return e.target.value=S.sheet;S.edits.clear();loadSheet(+e.target.value);});
 const confirmBox=()=>{$('savemsg').textContent='Enregistrez d\'abord le fichier : changer de feuille effacerait les notes saisies.';return false;};
 $('go').onclick=()=>startEntry(Math.max(0,S.students.findIndex(s=>!filled(s))));
-$('close').onclick=()=>{if(S.edits.size&&!$('close').dataset.sure){$('close').dataset.sure=1;$('close').textContent='Abandonner les notes ?';setTimeout(()=>{delete $('close').dataset.sure;$('close').textContent='Autre fichier';},4000);return;}
-  S=null;$('list').classList.add('hide');$('open').classList.remove('hide');$('file').value='';delete $('close').dataset.sure;$('close').textContent='Autre fichier';$('savemsg').textContent='';};
+$('close').onclick=async()=>{if(!await confirmLeave())return;
+  S=null;$('list').classList.add('hide');$('open').classList.remove('hide');$('file').value='';$('savemsg').textContent='';};
 
 /* ---------- saisie ---------- */
 function startEntry(i){$('list').classList.add('hide');$('entry').classList.remove('hide');
@@ -455,26 +473,11 @@ $('who').addEventListener('change',e=>{const bad=$('grades').querySelector('.bad
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
 $('back').onclick=()=>{if($('grades').querySelector('.bad'))return $('grades').querySelector('.bad').focus();$('entry').classList.add('hide');$('list').classList.remove('hide');renderList();};
 $('entry').addEventListener('keydown',e=>{
-  if(e.target.id==='q')return;
   if(e.key==='PageDown'){e.preventDefault();go(1);}else if(e.key==='PageUp'){e.preventDefault();go(-1);}
   else if(e.key==='Enter'&&e.target.matches('.grades input')){e.preventDefault();if(e.target.classList.contains('bad'))return;
     const ins=[...$('grades').querySelectorAll(CFG.appre.on?'input:not(.txt)':'input')],j=ins.indexOf(e.target);if(j<ins.length-1){ins[j+1].focus();ins[j+1].select();}else if(cur<S.students.length-1)go(1);else $('back').click();}
 });
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='f'&&!$('entry').classList.contains('hide')){e.preventDefault();$('q').focus();}});
-
-/* recherche */
-let hits=[],hi=0;
-function renderSugg(){const u=$('sugg');u.classList.toggle('hide',!hits.length);$('q').setAttribute('aria-expanded',!!hits.length);
-  u.innerHTML=hits.map((i,j)=>{const s=S.students[i];return `<li role="option" data-i="${i}" aria-selected="${j===hi}" dir="auto">${esc(fullName(s))} <span class="mute">· ${i+1}</span></li>`}).join('');}
-$('q').addEventListener('input',()=>{const t=norm($('q').value).split(' ').filter(Boolean);
-  hits=t.length?S.students.map((s,i)=>[s,i]).filter(([s])=>t.every(w=>s.key.includes(w))).slice(0,12).map(([,i])=>i):[];hi=0;renderSugg();});
-$('q').addEventListener('keydown',e=>{
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(hits.length){hi=(hi+(e.key==='ArrowDown'?1:-1)+hits.length)%hits.length;renderSugg();}}
-  else if(e.key==='Enter'){e.preventDefault();if(hits.length)pick(hits[hi]);}
-  else if(e.key==='Escape'){hits=[];renderSugg();}});
-$('sugg').addEventListener('mousedown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(+li.dataset.i);}});
-$('q').addEventListener('blur',()=>setTimeout(()=>{hits=[];renderSugg();},150));
-function pick(i){$('q').value='';hits=[];renderSugg();const bad=$('grades').querySelector('.bad');if(bad)return bad.focus();show(i);}
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'&&S){e.preventDefault();save(e.shiftKey);}});
 
 /* ---------- brouillon local (évite de perdre une saisie) ---------- */
 const dkey=()=>'notes:'+S.name+':'+S.buf.byteLength+':'+S.sheet;
@@ -529,19 +532,54 @@ function buildFromXls(){ // .xls : réécrit en .xlsx (la mise en forme peut cha
     const rg=XLSX.utils.decode_range(ws['!ref']);rg.e.r=Math.max(rg.e.r,r);rg.e.c=Math.max(rg.e.c,c);ws['!ref']=XLSX.utils.encode_range(rg);}
   return new Blob([XLSX.write(S.wb,{type:'array',bookType:'xlsx'})]);
 }
-$('save').onclick=async()=>{
-  const m=$('savemsg');m.textContent='Préparation du fichier…';
+let toastT;
+function toast(t,ms=3000){const el=$('toast');el.textContent=t;el.classList.remove('off');clearTimeout(toastT);if(ms)toastT=setTimeout(()=>el.classList.add('off'),ms);}
+// Enregistrer : même fichier (sur ordinateur) ; Enregistrer sous : nouveau fichier
+let saving=false;
+async function save(asNew){
+  if(saving)return false;const bad=$('grades').querySelector('.bad');if(!$('entry').classList.contains('hide')&&bad){bad.focus();return false;}
+  toast('Préparation du fichier…',0);saving=true;
   try{
     const blob=S.isXlsx?await buildXlsx():buildFromXls();
     const fn=S.isXlsx?S.name:S.name.replace(/\.\w+$/,'')+'.xlsx';
-    const nat=NATIVE&&await NATIVE.saveFile(blob,fn,S.isXlsx?S.path:'');
-    if(nat?.cancel){m.textContent='Enregistrement annulé.';return;}
+    const n=S.edits.size,conv=!S.isXlsx;
+    const nat=NATIVE&&await NATIVE.saveFile(blob,fn,S.isXlsx?S.path:'',asNew);
+    if(nat?.cancel){toast('Enregistrement annulé.');return false;}
     if(!nat&&downloads){await downloads.save({filename:fn.replace(/\.xlsm$/i,'.xlsx'),data:blob});}
     else if(!nat){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
     try{localStorage.removeItem(dkey())}catch{}
-    m.textContent=`Fichier « ${fn} » enregistré${nat?.where?' dans '+nat.where:''} (${S.edits.size} modification(s)).`+(S.isXlsx?'':' Converti au format .xlsx.');
-  }catch(e){m.textContent=e?.code==='declined'?'Enregistrement annulé.':'Échec de l\'enregistrement : '+(e?.message||e?.code||e)+'. Vos notes restent ici, réessayez.';}
-};
+    await commitSaved(await blob.arrayBuffer(),nat?.name||fn,nat?.path||S.path);
+    const msg=`Fichier « ${S.name} » enregistré${nat?.where?' dans '+nat.where:''} (${n} modification(s)).`+(conv?' Converti au format .xlsx.':'');
+    toast(msg,6000);return true;
+  }catch(e){toast(e?.code==='declined'?'Enregistrement annulé.':'Échec de l\'enregistrement : '+(e?.message||e?.code||e)+'. Vos notes restent ici, réessayez.',8000);return false;}
+  finally{saving=false;}
+}
+/* modifications non enregistrées : demander avant de fermer la fenêtre ou le fichier */
+let askDone=null;
+function ask(){return new Promise(ok=>{
+  const n=S.edits.size;$('asktext').textContent=n>1?`${n} modifications de « ${S.name} » ne sont pas encore enregistrées.`:`1 modification de « ${S.name} » n'est pas encore enregistrée.`;
+  $('ask').classList.remove('hide');document.body.classList.add('noscroll');setTimeout(()=>$('asksave').focus());
+  const done=r=>{$('ask').classList.add('hide');if($('settings').classList.contains('hide'))document.body.classList.remove('noscroll');
+    askDone=$('asksave').onclick=$('askno').onclick=$('askcancel').onclick=null;ok(r);};
+  askDone=done;$('asksave').onclick=()=>done('save');$('askno').onclick=()=>done('no');$('askcancel').onclick=()=>done('cancel');
+});}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&askDone){e.stopImmediatePropagation();askDone('cancel');}},true); // Échap = Annuler
+async function confirmLeave(){
+  if(!S||!S.edits.size)return true;
+  const r=await ask();if(r==='cancel')return false;
+  if(r==='save')return save(false);
+  try{localStorage.removeItem(dkey())}catch{}return true;
+}
+NATIVE?.onClose?.(confirmLeave);
+window.addEventListener('beforeunload',e=>{if(S?.edits.size){e.preventDefault();e.returnValue='';}}); // navigateur
+// le fichier enregistré devient le fichier ouvert : on repart de lui, sans modification en attente
+async function commitSaved(buf,name,path){
+  const inEntry=!$('entry').classList.contains('hide'),at=cur;
+  S.buf=buf;S.name=name;S.path=path;S.isXlsx=true;S.edits.clear();
+  S.wb=XLSX.read(buf,{type:'array',cellDates:false,cellStyles:true});S.fix=await strFixes(buf);
+  loadSheet(S.sheet);if(inEntry)show(at);
+}
+$('save').onclick=()=>save(false);$('saveas').onclick=()=>save(true);
 
 /* ---------- ouverture ---------- */
 $('pickbtn').addEventListener('click',async e=>{ // bureau : boîte de dialogue native (garde le chemin pour réenregistrer au même endroit)
