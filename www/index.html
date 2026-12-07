@@ -47,7 +47,8 @@ button,select,input{font:inherit;color:inherit}
 <style>
 .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
-.infos{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:4px 24px}
+.infos{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px 24px}
+@media(min-width:760px){.infos{grid-template-columns:repeat(3,minmax(0,1fr))}.infos .span2{grid-column:span 2}}
 .infos div{padding:4px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:4px 14px}
 .infos .lbl{color:var(--mute)}.infos .wide{grid-column:1/-1}.infos .wide span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.infos .lbl::after{content:" :"}
 .stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin:18px 0 6px;font-size:15px}
@@ -375,7 +376,7 @@ function renderInfos(){
   $('sheetlbl').dir=isAr(sub.join(''))?'rtl':'ltr';
   const rest=shown.filter(f=>f.label!=='Titre');
   if(rest.length){$('infos').dir=isAr(rest.map(f=>f.v).join(''))?'rtl':'ltr';
-    $('infos').innerHTML=rest.map(f=>`<div${/^(Établissement|Niveau)$/.test(f.label)?' class="wide"':''}><span class="lbl">${esc(f.label)}</span><span dir="auto">${esc(f.v)}</span></div>`).join('');}
+    $('infos').innerHTML=rest.map(f=>`<div${/^(Établissement|Niveau)$/.test(f.label)?' class="wide"':f.label==='Direction'?' class="span2"':''}><span class="lbl">${esc(f.label)}</span><span dir="auto">${esc(f.v)}</span></div>`).join('');}
   else{const rows=[];for(const x of infoCells())(rows[x.r]??=[]).push(x.t);const L=rows.filter(Boolean);
     $('infos').dir=isAr(L.flat().join(''))?'rtl':'ltr';
     $('infos').innerHTML=L.map(r=>'<div>'+r.map(t=>`<span dir="auto">${esc(t)}</span>`).join('')+'</div>').join('')||'<div class="mute">Aucune information. Indiquez les cellules dans les paramètres.</div>';}
