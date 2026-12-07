@@ -40,7 +40,6 @@ button,select,input{font:inherit;color:inherit}
     <p><strong>Déposez le fichier ici</strong></p>
     <p class="mute">ou</p>
     <label class="btn main" id="pickbtn" style="display:inline-flex;align-items:center">Choisir un fichier Excel<input id="file" type="file" accept=".xlsx,.xls,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hide"></label>
-    <p><button class="btn" id="demo" type="button">Essayer avec une liste d'exemple</button></p>
     <p id="loadmsg" class="mute" role="status"></p>
   </div>
 </section>
@@ -56,12 +55,15 @@ button,select,input{font:inherit;color:inherit}
 .bar{height:8px;border-radius:9px;background:var(--rule);overflow:hidden;margin:6px 0 18px}.bar i{display:block;height:100%;background:var(--ok);width:0}
 td.nm{white-space:nowrap}
 #fname{overflow-wrap:anywhere}.sub{color:var(--mute);font-size:15px}
-.modal{position:fixed;inset:0;z-index:30;background:#0b1430a8;overflow-y:auto;overscroll-behavior:contain;display:flex;justify-content:center;align-items:flex-start;
+.modal{position:fixed;inset:0;z-index:30;background:#0b1430a8;overflow:hidden;display:flex;justify-content:center;align-items:center;
   padding:max(20px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
-.panel{width:100%;max-width:1000px;background:var(--card);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 24px 70px #0006}
+.panel{width:100%;max-width:1000px;max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:18px;padding:clamp(16px,3vw,28px);box-shadow:0 24px 70px #0006}
 .phead{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .x{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:24px;line-height:1;cursor:pointer;flex:none}
 body.noscroll{overflow:hidden}
+#settings .panel{padding-block:0}
+#settings .phead{position:sticky;top:0;z-index:2;background:var(--card);padding:clamp(16px,3vw,28px) 0 8px}
+#settings .pfoot{position:sticky;bottom:0;z-index:2;background:var(--card);margin-top:10px;padding:12px 0 clamp(16px,3vw,28px);border-top:1px solid var(--rule)}
 .panel h2{margin-bottom:4px}.panel h3{font-size:16px;margin:18px 0 6px}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:4px 32px}
 .panel input[type=text],.panel input[type=number]{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px;width:100%}
@@ -185,7 +187,7 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:0 5px;font:inherit;fo
 .toast.off{opacity:0;pointer-events:none}
 </style>
 <div class="toast off" id="toast" role="status" aria-live="polite"></div>
-<div class="modal hide" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="asktitle" aria-describedby="asktext"><section class="panel" style="max-width:520px;margin-top:14vh">
+<div class="modal hide" id="ask" role="alertdialog" aria-modal="true" aria-labelledby="asktitle" aria-describedby="asktext"><section class="panel" style="max-width:520px">
   <h2 id="asktitle">Enregistrer les modifications ?</h2>
   <p class="mute" id="asktext"></p>
   <div class="pfoot"><button class="btn red" id="asksave" type="button">Enregistrer</button><button class="btn" id="askno" type="button">Ne pas enregistrer</button><button class="btn" id="askcancel" type="button">Annuler</button></div>
@@ -591,14 +593,6 @@ const drop=$('drop');
 drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over');});
 drop.addEventListener('dragleave',()=>drop.classList.remove('over'));
 drop.addEventListener('drop',async e=>{e.preventDefault();drop.classList.remove('over');const f=e.dataTransfer.files[0];if(f)openBuffer(await f.arrayBuffer(),f.name);});
-$('demo').onclick=()=>{ // liste d'exemple fictive, mixte arabe/français
-  const A=[['Académie Régionale — الأكاديمية الجهوية'],['Établissement : Lycée Exemple — ثانوية نموذجية'],['Niveau : 1re Bac Sciences Expérimentales'],['Classe : 1BAC SE-3'],['Matière : Mathématiques — الرياضيات'],['Semestre : 1'],['Année scolaire : 2026/2027']];
-  while(A.length<15)A.push([]);
-  A.push(['N°','Code élève','Nom complet','Date de naissance','Contrôle 1','Contrôle 2','Contrôle 3'],['رقم','رمز التلميذ','الاسم الكامل','تاريخ الازدياد','الفرض 1','الفرض 2','الفرض 3']);
-  ['أمين العلوي','Sara Bennani','يوسف الإدريسي','Nour El Houda Tazi','هبة الفاسي','Omar Chraibi','مريم بنجلون','Ilyas Berrada'].forEach((n,i)=>A.push([i+1,'J1300'+(4521+i),n,`0${(i%9)+1}/0${(i%8)+2}/2010`,i%3?'':String(12+i/2),'','']));
-  const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(A);XLSX.utils.book_append_sheet(wb,ws,'Notes');
-  openBuffer(XLSX.write(wb,{type:'array',bookType:'xlsx'}),'exemple_1BAC-SE-3.xlsx');
-};
 }
 </script>
 </body>
