@@ -20,7 +20,7 @@ Disponible pour **Windows, Linux, macOS, Android et iOS**.
   - *Lignes du tableau* : lignes des titres et du premier élève (détectées automatiquement, modifiables).
   - *Éléments cachés* : lignes/cellules cachées et colonnes cachées ignorées par défaut.
   - *Colonnes détectées* : rôle de chaque colonne (N°, Nom, Date, Note, Autre info, Ignorer).
-  - *Appréciation automatique* : remplit la colonne d'appréciation (titrée « - ») selon la note, ou la moyenne des notes saisies. Barème modifiable, avec deux barèmes suggérés :
+  - *Appréciation automatique* : remplit la colonne d'appréciation (titrée « - ») selon la **moyenne pondérée** des notes saisies. Chaque contrôle a un coefficient (1 par défaut), modifiable dans Paramètres, par exemple pour la note d'activités ; la moyenne s'affiche sur la fiche de l'élève, à côté de l'appréciation. Barème modifiable, avec deux barèmes suggérés :
 
     | Note | Français | العربية |
     |---|---|---|

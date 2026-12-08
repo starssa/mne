@@ -80,6 +80,8 @@ body.noscroll{overflow:hidden}
 .brow{display:grid;grid-template-columns:5.5em 5.5em minmax(0,1fr) 40px;gap:6px;align-items:center;padding:3px 0;max-width:620px}.brow span{font-size:13px;color:var(--mute)}
 .brow input.bad{border-color:var(--red)!important;background:light-dark(#fde8e7,#3a1a1a)!important}
 .brow button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+.coefs{display:flex;flex-wrap:wrap;gap:8px 18px;margin:6px 0 10px}.coefs label{display:flex;align-items:center;gap:8px}
+.coefs input{width:5em!important;text-align:center}
 .apbtns{display:flex;flex-wrap:wrap;gap:0 8px}
 .maprow{display:grid;grid-template-columns:3.5em minmax(0,1fr) 11em;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--rule)}
 .maprow select{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:4px 8px;font-size:15px}
@@ -130,8 +132,9 @@ td.edited{color:var(--red);font-weight:700}
       </div>
     </div>
     <h3>Appréciation automatique</h3>
-    <label class="chk"><input type="checkbox" id="apon"> Remplir automatiquement la colonne d'appréciation (« - ») selon la note</label>
-    <div class="aprow"><label for="apsrc">Note utilisée</label><select id="apsrc"></select></div>
+    <label class="chk"><input type="checkbox" id="apon"> Remplir automatiquement la colonne d'appréciation (« - ») selon la moyenne des notes</label>
+    <p class="mute" style="margin:4px 0">Coefficient de chaque contrôle (1 par défaut ; à changer par exemple pour la note d'activités). La moyenne ne compte que les notes saisies.</p>
+    <div id="coefs" class="coefs"></div>
     <div id="bands"></div>
     <div class="apbtns"><button class="linkbtn" id="addb" type="button">+ Ajouter un intervalle</button><button class="linkbtn" id="bfr" type="button">Barème suggéré (français)</button><button class="linkbtn" id="bar" type="button">Barème suggéré (العربية)</button><button class="linkbtn" id="apall" type="button">Remplir pour tous les élèves</button></div>
     <p class="mute" id="apmsg" role="status"></p>
@@ -218,7 +221,9 @@ const FIELD_DEFS=[['Titre',null],['Académie',/^(الاكاديميه|academie)/
 /* barèmes d'appréciation suggérés : [de, à, mot] */
 const BAREME={fr:[[0,3.99,'Faible'],[4,5.99,'Très insuffisant'],[6,7.99,'Insuffisant'],[8,9.99,'Proche de la moyenne'],[10,11.99,'Passable'],[12,13.99,'Assez bien'],[14,15.99,'Bien'],[16,17.99,'Très bien'],[18,20,'Excellent']],
   ar:[[0,3.99,'ضعيف جدا'],[4,5.99,'ضعيف'],[6,7.99,'غير كاف'],[8,9.99,'قريب من المعدل'],[10,11.99,'متوسط'],[12,13.99,'مستحسن'],[14,15.99,'حسن'],[16,17.99,'حسن جدا'],[18,20,'ممتاز']]};
-CFG.appre=Object.assign({on:false,src:'avg',bands:BAREME.fr},CFG.appre||{});
+CFG.appre=Object.assign({on:false,bands:BAREME.fr},CFG.appre||{});
+CFG.coefs=CFG.coefs||{}; // coefficient par titre de contrôle
+const coef=x=>{const v=CFG.coefs[x.h];return typeof v==='number'&&v>=0?v:1;};
 let cur=0,downloads=null;
 (window.claude?.use?.('downloads')||Promise.resolve(null)).then(d=>downloads=d).catch(()=>{});
 
@@ -402,15 +407,16 @@ function openSettings(open=$('settings').classList.contains('hide')){
 const fmt=n=>String(n).replace('.',',');
 function renderAppre(){
   $('apon').checked=CFG.appre.on;
-  $('apsrc').innerHTML=`<option value="avg">Moyenne des notes saisies (ou la note s'il n'y en a qu'une)</option>`+colsOf('grade').map(x=>`<option value="${x.c}">${esc(x.h)}</option>`).join('');
-  $('apsrc').value=colsOf('grade').some(x=>String(x.c)===String(CFG.appre.src))?CFG.appre.src:'avg';
+  $('coefs').innerHTML=colsOf('grade').map(x=>`<label><span dir="auto">${esc(x.h)}</span><input type="text" inputmode="decimal" data-h="${esc(x.h)}" value="${fmt(coef(x))}" aria-label="Coefficient de ${esc(x.h)}"></label>`).join('')||'<span class="mute">Aucune colonne « Note ».</span>';
   $('bands').innerHTML=`<div class="brow"><span>de</span><span>à</span><span>appréciation</span><span></span></div>`+CFG.appre.bands.map((b,i)=>
     `<div class="brow" data-i="${i}"><input type="text" inputmode="decimal" data-j="0" value="${fmt(b[0])}" aria-label="de"><input type="text" inputmode="decimal" data-j="1" value="${fmt(b[1])}" aria-label="à"><input type="text" data-j="2" dir="auto" value="${esc(b[2])}" aria-label="appréciation"><button type="button" data-del aria-label="Retirer l'intervalle">×</button></div>`).join('');
   $('apmsg').textContent=CFG.appre.on&&!colsOf('appre').length?'Aucune colonne d\'appréciation trouvée : donnez le rôle « Appréciation » à une colonne ci-dessous.':'';
 }
 const saveBands=()=>{CFG.appre.bands.sort((a,b)=>a[0]-b[0]);saveCfg();};
 $('apon').onchange=e=>{CFG.appre.on=e.target.checked;saveCfg();reload();};
-$('apsrc').onchange=e=>{CFG.appre.src=e.target.value;saveCfg();};
+$('coefs').addEventListener('input',e=>{const t=e.target.value.trim().replace(',','.'),v=+t;
+  const ok=t!==''&&/^\d{1,2}(\.\d{1,2})?$/.test(t);e.target.classList.toggle('bad',!ok);if(!ok)return;
+  CFG.coefs[e.target.dataset.h]=v;saveCfg();$('apmsg').textContent='Coefficients changés : cliquez sur « Remplir pour tous les élèves » pour recalculer les appréciations déjà saisies.';});
 $('bands').addEventListener('input',e=>{const row=e.target.closest('.brow[data-i]');if(!row)return;const b=CFG.appre.bands[+row.dataset.i],j=+e.target.dataset.j;
   if(j===2){b[2]=e.target.value;saveCfg();return;}
   const v=parseGrade(e.target.value);e.target.classList.toggle('bad',v===null||v==='');if(v===null||v==='')return;b[j]=+v;saveCfg();});
@@ -453,17 +459,20 @@ function show(i){
   $('who').value=cur;$('who').title=fullName(s);$('who').dir=isAr(fullName(s))?'rtl':'ltr';
   $('meta').innerHTML=[...colsOf('date'),...colsOf('info')].map(x=>`<span dir="auto">${esc(x.h)} : <b dir="auto">${esc(val(s,x.c))||'—'}</b></span>`).join('');
   $('grades').innerHTML=colsOf('grade').map(x=>`<div><label for="g${x.c}" dir="auto">${esc(x.h)}</label><input id="g${x.c}" data-c="${x.c}" inputmode="decimal" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('')
-    +colsOf('appre').map(x=>`<div class="ap"><label for="g${x.c}" dir="auto">Appréciation${x.h.trim()==='-'?'':' — '+esc(x.h)}${CFG.appre.on?' <span class="mute">(automatique, modifiable)</span>':''}</label><input class="txt" id="g${x.c}" data-c="${x.c}" data-ap="1" dir="auto" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('');
+    +colsOf('appre').map(x=>`<div class="ap"><label for="g${x.c}" dir="auto">Appréciation${x.h.trim()==='-'?'':' — '+esc(x.h)}${CFG.appre.on?' <span class="mute">(automatique, modifiable)</span>':''} <span class="mute avg"></span></label><input class="txt" id="g${x.c}" data-c="${x.c}" data-ap="1" dir="auto" autocomplete="off" value="${esc(val(s,x.c))}"><small></small></div>`).join('');
+  showAvg(s);
   $('prev').disabled=cur===0;$('next').disabled=cur===S.students.length-1;
   const first=[...$('grades').querySelectorAll('input:not(.txt)')].find(x=>!x.value)||$('grades').querySelector('input');first?.focus();first?.select();
 }
 function setEdit(s,c,v,num){const orig=String(s.row[c]??'').trim(),same=orig===v||(num&&orig!==''&&v!==''&&+orig.replace(',','.')===+v);
   same?S.edits.delete(k(s.r,c)):S.edits.set(k(s.r,c),v);}
 /* appréciation automatique : mot du barème selon la note (ou la moyenne des notes saisies) */
-function appreFor(s){const G=colsOf('grade'),src=CFG.appre.src,g=G.find(x=>String(x.c)===String(src));
-  const vals=(g?[g]:G).map(x=>val(s,x.c)).filter(x=>x!=='').map(x=>+String(x).replace(',','.'));
-  if(!vals.length)return null;const m=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100;
-  return (CFG.appre.bands.find(b=>m>=b[0]&&m<=b[1])||[,,''])[2];}
+/* moyenne pondérée des notes saisies (coefficients dans Paramètres) */
+function avgOf(s){let n=0,d=0;for(const x of colsOf('grade')){const t=val(s,x.c);if(t==='')continue;const c=coef(x);n+=c*+String(t).replace(',','.');d+=c;}
+  return d?Math.round(n/d*100)/100:null;}
+/* appréciation automatique : mot du barème selon la moyenne */
+function appreFor(s){const m=avgOf(s);if(m===null)return null;return (CFG.appre.bands.find(b=>m>=b[0]&&m<=b[1])||[,,''])[2];}
+function showAvg(s){const m=avgOf(s);for(const el of $('grades').querySelectorAll('.avg'))el.textContent=m===null?'':'· moyenne '+fmt(m);}
 function applyAppre(s){if(!CFG.appre.on)return 0;const w=appreFor(s);let n=0;
   for(const a of colsOf('appre')){const cur=val(s,a.c);
     if(w===null){if(cur&&CFG.appre.bands.some(b=>b[2]===cur))setEdit(s,a.c,'',false);}  // plus de note : on retire seulement un mot du barème
@@ -474,7 +483,7 @@ $('grades').addEventListener('input',e=>{const el=e.target,c=+el.dataset.c,s=S.s
   const g=parseGrade(el.value);
   el.classList.toggle('bad',g===null);el.nextElementSibling.textContent=g===null?'Note entre 0 et 20':'';
   if(g===null)return;setEdit(s,c,g,true);
-  applyAppre(s);for(const a of $('grades').querySelectorAll('input[data-ap]'))a.value=val(s,+a.dataset.c);
+  applyAppre(s);for(const a of $('grades').querySelectorAll('input[data-ap]'))a.value=val(s,+a.dataset.c);showAvg(s);
   saveDraft();});
 function go(d){if($('grades').querySelector('.bad'))return $('grades').querySelector('.bad').focus();show(cur+d);}
 $('who').addEventListener('change',e=>{const bad=$('grades').querySelector('.bad');if(bad){e.target.value=cur;return bad.focus();}show(+e.target.value);});
